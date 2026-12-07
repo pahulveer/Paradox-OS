@@ -1,0 +1,12 @@
+{
+  "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
+  "logo": { "type": "none" },
+  "display": { "separator": "   ", "key": { "width": 8 } },
+  "modules": [
+    { "type": "custom", "format": "paradox@fedora" },
+    "break",
+    { "type": "os", "key": "OS", "format": "Paradox (Fedora 45)" },
+    { "type": "wm", "key": "WM", "format": "Hyprland" },
+    { "type": "custom", "key": "Look", "format": "Void / Bone" }
+  ]
+}
