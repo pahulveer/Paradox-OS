@@ -205,13 +205,13 @@ Singleton {
     function toggleLauncher(filter) {
         if (locked) return;
         const f = filter || "all";
-        if (launcherOpen && launcherFilter === f && !filter) {
+        if (launcherOpen && launcherFilter === f) {
             launcherOpen = false;
             return;
         }
         launcherFilter = f;
         closeAll("launcher");
-        launcherOpen = !launcherOpen || (filter && filter !== "");
+        launcherOpen = true;
         refreshFiles();
     }
 

@@ -271,7 +271,7 @@ Item {
         }
     }
 
-    // 2. Left Floating App & Workspace Dock Rail (reserves 72px so tiled windows clear cleanly while Top bar spans 0..1280)
+    // 2. Left Floating App & Workspace Dock Rail (Top layer above DesktopHome; cleared by gaps_out.left = 64)
     PanelWindow {
         id: leftDock
         anchors {
@@ -282,12 +282,11 @@ Item {
         }
         implicitWidth: 46
         implicitHeight: dockCol.implicitHeight + 16
-        exclusionMode: ExclusionMode.Normal
-        exclusiveZone: 60
+        exclusiveZone: 0
         color: "transparent"
         visible: !ShellState.playMode && !ShellState.locked
         WlrLayershell.namespace: "paradox:dock"
-        WlrLayershell.layer: WlrLayer.Bottom
+        WlrLayershell.layer: WlrLayer.Top
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
         Rectangle {
@@ -402,7 +401,7 @@ Item {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: Hyprland.dispatch("hl.dsp.focus({ workspace = " + wsPill.wsId + " })")
+                                onClicked: Quickshell.execDetached(["hyprctl", "dispatch", "hl.dsp.focus({ workspace = " + wsPill.wsId + " })"])
                             }
                         }
                     }

@@ -11,9 +11,15 @@ PanelWindow {
         top: true
         bottom: true
         left: true
-        right: true
     }
 
+    margins {
+        top: 52
+        bottom: 38
+        left: 82
+    }
+
+    implicitWidth: 736
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: "paradox:home"
@@ -49,12 +55,12 @@ PanelWindow {
         function onThemeModeChanged() { cpuGauge.requestPaint(); focusGauge.requestPaint(); }
     }
 
-    // Editorial Clock & Mantra Block (top-left clear of dock rail)
+    // Editorial Clock & Mantra Block
     ColumnLayout {
         anchors.top: parent.top
         anchors.left: parent.left
-        anchors.topMargin: 120
-        anchors.leftMargin: 88
+        anchors.topMargin: 68
+        anchors.leftMargin: 6
         spacing: 6
 
         Text {
@@ -89,8 +95,8 @@ PanelWindow {
     RowLayout {
         anchors.bottom: parent.bottom
         anchors.left: parent.left
-        anchors.bottomMargin: 42
-        anchors.leftMargin: 88
+        anchors.bottomMargin: 4
+        anchors.leftMargin: 6
         spacing: 12
 
         // Card 1: Active Media (Primary Warm Chalk Light Surface)
