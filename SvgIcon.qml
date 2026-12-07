@@ -17,6 +17,7 @@ Item {
         "globe":        { fill: false, body: '<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><line x1="3.3" y1="12" x2="20.7" y2="12"/>' },
         "sliders":      { fill: false, body: '<line x1="4" y1="8" x2="20" y2="8"/><circle cx="9" cy="8" r="2.1" fill="COLOR"/><line x1="4" y1="16" x2="20" y2="16"/><circle cx="15" cy="16" r="2.1" fill="COLOR"/>' },
         "wifi":         { fill: false, body: '<path d="M3.5 9.5a12.5 12.5 0 0 1 17 0"/><path d="M6.8 13a8 8 0 0 1 10.4 0"/><path d="M10.1 16.5a3.5 3.5 0 0 1 3.8 0"/><circle cx="12" cy="19.3" r="1.2" fill="COLOR" stroke="none"/>' },
+        "ethernet":     { fill: false, body: '<rect x="3" y="4" width="18" height="14" rx="2.5"/><path d="M8 18v3M16 18v3M7 10h2M11 10h2M15 10h2"/>' },
         "wifi-off":     { fill: false, body: '<path d="M3.5 9.5a12.5 12.5 0 0 1 17 0"/><path d="M10.1 16.5a3.5 3.5 0 0 1 3.8 0"/><line x1="4" y1="4" x2="20" y2="20"/>' },
         "volume":       { fill: false, body: '<polygon points="11 5 6 9 3 9 3 15 6 15 11 19 11 5"/><path d="M15.2 8.8a4.8 4.8 0 0 1 0 6.4"/><path d="M18 6.2a8.5 8.5 0 0 1 0 11.6"/>' },
         "mute":         { fill: false, body: '<polygon points="11 5 6 9 3 9 3 15 6 15 11 19 11 5"/><line x1="16" y1="9" x2="21" y2="15"/><line x1="21" y1="9" x2="16" y2="15"/>' },

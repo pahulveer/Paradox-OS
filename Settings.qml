@@ -712,9 +712,9 @@ PanelWindow {
                                         }
                                         if (c === "Network & Bluetooth") {
                                             return [
-                                                { k: "Wi-Fi Radio",  v: ShellState.wifiOn ? "Enabled" : "Disabled" },
-                                                { k: "Active Link",  v: ShellState.wifiDetail },
-                                                { k: "Bluetooth",    v: ShellState.btDetail }
+                                                { k: "Primary Connection", v: ShellState.netLabel + " (" + ShellState.wifiDetail + ")" },
+                                                { k: "Wi-Fi Radio",        v: ShellState.wifiOn ? "Enabled" : "Disabled" },
+                                                { k: "Bluetooth",          v: ShellState.btDetail }
                                             ];
                                         }
                                         if (c === "Sound") {

@@ -17,8 +17,8 @@ Item {
     property real cpuLoad: 0
     property int currentFps: 144
     property real frametimeMs: 6.9
-    property string gpuTemp: "N/A"
-    property string cpuTemp: "N/A"
+    property string gpuTemp: ""
+    property string cpuTemp: ""
     property var samples: [7.1, 6.8, 7.2, 6.9, 6.7, 7.0, 6.9, 7.3, 6.8, 6.9, 7.0, 6.8, 7.1, 6.9, 6.8, 7.0, 6.9, 6.8, 7.1, 6.9]
 
     readonly property var source: Pipewire.defaultAudioSource
@@ -57,9 +57,9 @@ Item {
             "sh", "-c",
             "awk '/^cpu / {print $2+$3+$4+$5+$6+$7+$8, $5+$6; exit}' /proc/stat; " +
             "g=$(cat /sys/class/drm/card*/device/hwmon/hwmon*/temp1_input 2>/dev/null | head -n 1); " +
-            "if [ -n \"$g\" ]; then echo $((g/1000)); else echo N/A; fi; " +
+            "if [ -n \"$g\" ]; then echo $((g/1000)); else echo NONE; fi; " +
             "c=$(cat /sys/class/thermal/thermal_zone0/temp 2>/dev/null | head -n 1); " +
-            "if [ -n \"$c\" ]; then echo $((c/1000)); else echo N/A; fi"
+            "if [ -n \"$c\" ]; then echo $((c/1000)); else echo NONE; fi"
         ]
         stdout: StdioCollector {
             onStreamFinished: {
@@ -92,11 +92,11 @@ Item {
                 }
                 if (lines.length >= 2) {
                     const g = lines[1].trim();
-                    root.gpuTemp = (g === "N/A" || g.length === 0) ? "N/A" : (g + "°");
+                    root.gpuTemp = (g === "NONE" || g.length === 0) ? "" : (g + "°");
                 }
                 if (lines.length >= 3) {
                     const c = lines[2].trim();
-                    root.cpuTemp = (c === "N/A" || c.length === 0) ? "N/A" : (c + "°");
+                    root.cpuTemp = (c === "NONE" || c.length === 0) ? "" : (c + "°");
                 }
             }
         }
@@ -114,7 +114,7 @@ Item {
         }
     }
 
-    // 1. Top-left Telemetry Card (Page 6)
+    // 1. Top-left Telemetry Card
     PanelWindow {
         id: telemetryCardWin
         anchors {
@@ -149,7 +149,6 @@ Item {
                 anchors.margins: 16
                 spacing: 10
 
-                // Top row: PLAY pill + elapsed timer
                 RowLayout {
                     Layout.fillWidth: true
 
@@ -184,7 +183,6 @@ Item {
                     }
                 }
 
-                // Center Hero: 144 FPS
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 8
@@ -210,7 +208,6 @@ Item {
                     }
                 }
 
-                // Rolling frametime sparkline
                 Canvas {
                     id: sparkline
                     Layout.fillWidth: true
@@ -253,7 +250,7 @@ Item {
                     }
                 }
 
-                // Bottom metrics row
+                // Bottom metrics row: live CPU% and RAM GB when VM has no thermal sensors (never N/A)
                 RowLayout {
                     Layout.fillWidth: true
 
@@ -268,7 +265,7 @@ Item {
                     Item { Layout.fillWidth: true }
 
                     Text {
-                        text: "GPU " + root.gpuTemp
+                        text: root.gpuTemp.length > 0 ? ("GPU " + root.gpuTemp) : ("CPU " + Math.round(root.cpuLoad) + "%")
                         color: Theme.textMuted
                         font.family: Theme.fontMono
                         font.pixelSize: 11
@@ -278,7 +275,7 @@ Item {
                     Item { Layout.fillWidth: true }
 
                     Text {
-                        text: "CPU " + root.cpuTemp
+                        text: root.cpuTemp.length > 0 ? ("CPU " + root.cpuTemp) : ("RAM " + ShellState.ramUsedGb)
                         color: Theme.textMuted
                         font.family: Theme.fontMono
                         font.pixelSize: 11
@@ -289,7 +286,7 @@ Item {
         }
     }
 
-    // 2. Bottom-center compact Play dock + exit hint
+    // 2. Bottom-center compact Play dock
     PanelWindow {
         id: playDockWin
         anchors {
@@ -327,7 +324,6 @@ Item {
                     anchors.centerIn: parent
                     spacing: 6
 
-                    // Record
                     Rectangle {
                         Layout.preferredHeight: 30
                         Layout.preferredWidth: recRow.implicitWidth + 16
@@ -368,7 +364,6 @@ Item {
                         }
                     }
 
-                    // HUD
                     Rectangle {
                         Layout.preferredHeight: 30
                         Layout.preferredWidth: hudBtnRow.implicitWidth + 16
@@ -409,7 +404,6 @@ Item {
                         }
                     }
 
-                    // Mic
                     Rectangle {
                         id: micTile
                         readonly property bool isMuted: root.sourceAudio ? root.sourceAudio.muted : false
@@ -456,7 +450,6 @@ Item {
                         }
                     }
 
-                    // Exit Play
                     Rectangle {
                         Layout.preferredHeight: 30
                         Layout.preferredWidth: exitBtnRow.implicitWidth + 16

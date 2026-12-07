@@ -162,14 +162,16 @@ PanelWindow {
                         rowSpacing: 8
                         columnSpacing: 8
 
-                        // Tile 1: Wi-Fi
+                        // Tile 1: Ethernet / Wi-Fi (auto-detected via nmcli active TYPE)
                         Rectangle {
+                            id: netTile
+                            readonly property bool tileActive: ShellState.netType === "ethernet" ? ShellState.netConnected : ShellState.wifiOn
                             Layout.fillWidth: true
                             Layout.preferredHeight: 68
                             radius: Theme.tileRadius
-                            color: ShellState.wifiOn ? Theme.accent : Theme.bgTile
+                            color: netTile.tileActive ? Theme.accent : Theme.bgTile
                             border.width: 1
-                            border.color: ShellState.wifiOn ? "transparent" : Theme.borderHairline
+                            border.color: netTile.tileActive ? "transparent" : Theme.borderHairline
                             Behavior on color { ColorAnimation { duration: Theme.animFast } }
 
                             ColumnLayout {
@@ -180,8 +182,8 @@ PanelWindow {
                                 RowLayout {
                                     Layout.fillWidth: true
                                     Text {
-                                        text: "Wi-Fi"
-                                        color: ShellState.wifiOn ? Theme.textOnAccent : Theme.textBone
+                                        text: ShellState.netLabel
+                                        color: netTile.tileActive ? Theme.textOnAccent : Theme.textBone
                                         font.family: Theme.fontUI
                                         font.pixelSize: 12
                                         font.weight: Font.Medium
@@ -191,11 +193,11 @@ PanelWindow {
                                     // Separate switch target
                                     Rectangle {
                                         width: 28; height: 16; radius: 8
-                                        color: ShellState.wifiOn ? Theme.textOnAccent : Theme.bgTileHover
+                                        color: netTile.tileActive ? Theme.textOnAccent : Theme.bgTileHover
                                         Rectangle {
                                             width: 12; height: 12; radius: 6
                                             anchors.verticalCenter: parent.verticalCenter
-                                            x: ShellState.wifiOn ? 14 : 2
+                                            x: netTile.tileActive ? 14 : 2
                                             color: Theme.surfaceChalkBright
                                             Behavior on x { NumberAnimation { duration: Theme.animFast } }
                                         }
@@ -203,8 +205,12 @@ PanelWindow {
                                             anchors.fill: parent
                                             cursorShape: Qt.PointingHandCursor
                                             onClicked: {
-                                                ShellState.wifiOn = !ShellState.wifiOn;
-                                                Quickshell.execDetached(["nmcli", "radio", "wifi", ShellState.wifiOn ? "on" : "off"]);
+                                                if (ShellState.netType === "ethernet") {
+                                                    ShellState.openSettings("Network & Bluetooth");
+                                                } else {
+                                                    ShellState.wifiOn = !ShellState.wifiOn;
+                                                    Quickshell.execDetached(["nmcli", "radio", "wifi", ShellState.wifiOn ? "on" : "off"]);
+                                                }
                                             }
                                         }
                                     }
@@ -214,7 +220,7 @@ PanelWindow {
                                     Layout.fillWidth: true
                                     Layout.preferredHeight: 22
                                     radius: 6
-                                    color: ShellState.wifiOn ? Theme.accentSoft : Theme.bgTileAlt
+                                    color: netTile.tileActive ? Theme.accentSoft : Theme.bgTileAlt
                                     Text {
                                         anchors.verticalCenter: parent.verticalCenter
                                         anchors.left: parent.left
@@ -222,7 +228,7 @@ PanelWindow {
                                         anchors.leftMargin: 8
                                         anchors.rightMargin: 8
                                         text: ShellState.wifiDetail + "  ›"
-                                        color: ShellState.wifiOn ? Theme.textOnAccent : Theme.textSecondary
+                                        color: netTile.tileActive ? Theme.textOnAccent : Theme.textSecondary
                                         font.family: Theme.fontUI
                                         font.pixelSize: 10
                                         elide: Text.ElideRight

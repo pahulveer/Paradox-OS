@@ -20,8 +20,20 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Bottom
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
+    readonly property int activeWsId: Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 1
+    readonly property bool hasWindowOnActiveWs: {
+        const vals = (Hyprland.toplevels && Hyprland.toplevels.values) ? Hyprland.toplevels.values : [];
+        for (let i = 0; i < vals.length; i++) {
+            const tl = vals[i];
+            if (!tl) continue;
+            const wsId = tl.workspace ? tl.workspace.id : -1;
+            if (wsId === root.activeWsId) return true;
+        }
+        return false;
+    }
+
     readonly property bool overlayCoveringHome: ShellState.launcherOpen || ShellState.spacesOpen || ShellState.settingsOpen || ShellState.sessionOpen
-    visible: !ShellState.playMode && !ShellState.locked && ShellState.widgetsVisible && !overlayCoveringHome
+    visible: !ShellState.playMode && !ShellState.locked && ShellState.widgetsVisible && !overlayCoveringHome && !hasWindowOnActiveWs
 
     SystemClock {
         id: clock

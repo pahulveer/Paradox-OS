@@ -26,22 +26,38 @@ PanelWindow {
     readonly property int activeWsId: Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 1
     property int moveTargetWindowIdx: -1
 
+    // Reactive live list bound directly to Hyprland.toplevels + lastIpcObject metadata
+    readonly property var liveToplevels: {
+        const vals = (Hyprland.toplevels && Hyprland.toplevels.values) ? Hyprland.toplevels.values : [];
+        const out = [];
+        for (let i = 0; i < vals.length; i++) {
+            const tl = vals[i];
+            if (!tl) continue;
+            const ipc = tl.lastIpcObject || {};
+            const wsId = tl.workspace ? tl.workspace.id : (ipc.workspace && ipc.workspace.id ? ipc.workspace.id : 1);
+            out.push({
+                address: tl.address || ipc.address || "",
+                title: tl.title || ipc.title || ipc.initialTitle || "",
+                appClass: ipc["class"] || ipc.initialClass || tl.title || "",
+                wsId: wsId,
+                floating: !!ipc.floating,
+                pid: ipc.pid || 0
+            });
+        }
+        return out;
+    }
+
     readonly property var clientsInActiveWs: {
-        const list = ShellState.clientsList || [];
-        return list.filter(c => c.workspace && c.workspace.id === root.activeWsId);
+        return liveToplevels.filter(w => w.wsId === root.activeWsId);
     }
 
     readonly property var displayWindows: {
         if (clientsInActiveWs.length > 0) return clientsInActiveWs;
-        return ShellState.clientsList || [];
+        return liveToplevels;
     }
 
     function clientsForSpace(wsId) {
-        return (ShellState.clientsList || []).filter(c => c.workspace && c.workspace.id === wsId);
-    }
-
-    function totalWindowCount() {
-        return (ShellState.clientsList || []).length;
+        return liveToplevels.filter(w => w.wsId === wsId);
     }
 
     Connections {
@@ -49,7 +65,8 @@ PanelWindow {
         function onSpacesOpenChanged() {
             if (ShellState.spacesOpen) {
                 root.moveTargetWindowIdx = -1;
-                ShellState.refreshHyprland();
+                Hyprland.refreshToplevels();
+                Hyprland.refreshWorkspaces();
                 spKeys.forceActiveFocus();
             }
         }
@@ -80,9 +97,9 @@ PanelWindow {
         }
     }
 
-    // Centered Spaces Overview Container (matches PDF panel_3, sized cleanly for 1280x720)
+    // Centered Spaces Overview Container rendering all 4 workspaces (01..04) cleanly in 1280x720
     Item {
-        width: 960
+        width: 1040
         height: 520
         anchors.centerIn: parent
         opacity: ShellState.spacesOpen ? 1.0 : 0.0
@@ -111,7 +128,7 @@ PanelWindow {
                         renderType: Text.NativeRendering
                     }
                     Text {
-                        text: "4 workspaces  ·  " + root.totalWindowCount() + " open windows"
+                        text: "4 workspaces  ·  " + root.liveToplevels.length + " open windows"
                         color: Theme.textMuted
                         font.family: Theme.fontUI
                         font.pixelSize: 12
@@ -140,23 +157,25 @@ PanelWindow {
                 }
             }
 
-            // Horizontal Row of Workspace Cards
+            // Equal 4-Column RowLayout for Workspaces 01..04
             RowLayout {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 248
+                Layout.preferredHeight: 240
                 spacing: 12
 
                 Repeater {
-                    model: 3
+                    model: [1, 2, 3, 4]
 
                     delegate: ColumnLayout {
                         id: wsCol
-                        required property int index
-                        readonly property int wsId: index + 1
+                        required property int modelData
+                        readonly property int wsId: modelData
                         readonly property string wsName: ShellState.workspaceNames[wsId] || ("Space " + wsId)
                         readonly property bool isCurrent: root.activeWsId === wsId
                         readonly property var wins: root.clientsForSpace(wsId)
+
                         Layout.fillWidth: true
+                        Layout.preferredWidth: 1
                         Layout.fillHeight: true
                         spacing: 8
 
@@ -169,16 +188,17 @@ PanelWindow {
                             border.color: wsCol.isCurrent ? Theme.accent : Theme.borderHairline
                             clip: true
 
-                            // Mini Windows inside Space
-                            RowLayout {
+                            // Live Hyprland Toplevel Previews inside Space
+                            ColumnLayout {
                                 anchors.fill: parent
-                                anchors.margins: 12
-                                spacing: 8
+                                anchors.margins: 10
+                                spacing: 7
                                 visible: wsCol.wins.length > 0
 
                                 Repeater {
                                     model: Math.min(2, wsCol.wins.length)
                                     delegate: Rectangle {
+                                        id: winBox
                                         required property int index
                                         readonly property var win: wsCol.wins[index]
                                         Layout.fillWidth: true
@@ -190,19 +210,19 @@ PanelWindow {
 
                                         ColumnLayout {
                                             anchors.fill: parent
-                                            anchors.margins: 12
-                                            spacing: 6
+                                            anchors.margins: 10
+                                            spacing: 4
 
                                             RowLayout {
                                                 spacing: 6
                                                 SvgIcon {
-                                                    name: (win.class || "").toLowerCase().includes("foot") ? "terminal" : "window"
-                                                    size: 13
+                                                    name: (winBox.win.appClass || "").toLowerCase().includes("foot") ? "terminal" : "window"
+                                                    size: 12
                                                     color: Theme.textSecondary
                                                 }
                                                 Text {
                                                     Layout.fillWidth: true
-                                                    text: win.class || "Window"
+                                                    text: winBox.win.appClass
                                                     color: Theme.textSecondary
                                                     font.family: Theme.fontUI
                                                     font.pixelSize: 11
@@ -216,13 +236,13 @@ PanelWindow {
 
                                             Text {
                                                 Layout.fillWidth: true
-                                                text: win.title || win.initialTitle || "Active window"
+                                                text: winBox.win.title
                                                 color: Theme.textBone
                                                 font.family: Theme.fontUI
-                                                font.pixelSize: 12
+                                                font.pixelSize: 11
                                                 font.weight: Font.Medium
                                                 wrapMode: Text.WordWrap
-                                                maximumLineCount: 3
+                                                maximumLineCount: 2
                                                 elide: Text.ElideRight
                                                 renderType: Text.NativeRendering
                                             }
@@ -230,10 +250,10 @@ PanelWindow {
                                             Item { Layout.fillHeight: true }
 
                                             Text {
-                                                text: (win.floating ? "Floating" : "Tiled") + " · " + (win.pid || "")
+                                                text: (winBox.win.floating ? "Floating" : "Tiled") + (winBox.win.pid > 0 ? (" · " + winBox.win.pid) : "")
                                                 color: Theme.textDim
                                                 font.family: Theme.fontMono
-                                                font.pixelSize: 10
+                                                font.pixelSize: 9
                                                 renderType: Text.NativeRendering
                                             }
                                         }
@@ -241,7 +261,7 @@ PanelWindow {
                                 }
                             }
 
-                            // Clean empty space placeholder
+                            // Clean empty space state
                             ColumnLayout {
                                 anchors.centerIn: parent
                                 spacing: 4
@@ -249,7 +269,7 @@ PanelWindow {
                                 SvgIcon {
                                     Layout.alignment: Qt.AlignHCenter
                                     name: "spaces"
-                                    size: 22
+                                    size: 20
                                     color: Theme.textDim
                                 }
                                 Text {
@@ -257,7 +277,7 @@ PanelWindow {
                                     text: wsCol.wsName + " is clear"
                                     color: Theme.textMuted
                                     font.family: Theme.fontUI
-                                    font.pixelSize: 12
+                                    font.pixelSize: 11
                                     renderType: Text.NativeRendering
                                 }
                             }
@@ -277,13 +297,13 @@ PanelWindow {
                         // Workspace Label Footer Row
                         RowLayout {
                             Layout.fillWidth: true
-                            Layout.leftMargin: 4
-                            Layout.rightMargin: 4
+                            Layout.leftMargin: 3
+                            Layout.rightMargin: 3
                             Text {
                                 text: wsCol.isCurrent ? ("0" + wsCol.wsId + " · Current") : ("0" + wsCol.wsId)
                                 color: wsCol.isCurrent ? Theme.accent : Theme.textMuted
                                 font.family: Theme.fontUI
-                                font.pixelSize: 12
+                                font.pixelSize: 11
                                 font.weight: wsCol.isCurrent ? Font.Medium : Font.Normal
                                 renderType: Text.NativeRendering
                             }
@@ -298,10 +318,10 @@ PanelWindow {
                             }
                             Item { Layout.fillWidth: true }
                             Text {
-                                text: wsCol.wins.length + (wsCol.wins.length === 1 ? " window" : " windows")
+                                text: "" + wsCol.wins.length
                                 color: Theme.textDim
-                                font.family: Theme.fontUI
-                                font.pixelSize: 11
+                                font.family: Theme.fontMono
+                                font.pixelSize: 10
                                 renderType: Text.NativeRendering
                             }
                         }
@@ -309,7 +329,7 @@ PanelWindow {
                 }
             }
 
-            // Section Title: WINDOWS IN FOCUS
+            // Section Title
             RowLayout {
                 Layout.fillWidth: true
                 Text {
@@ -325,12 +345,12 @@ PanelWindow {
                     text: "Click Focus to jump or Move to assign workspace"
                     color: Theme.textDim
                     font.family: Theme.fontUI
-                    font.pixelSize: 10
+                    font.pixelSize: 11
                     renderType: Text.NativeRendering
                 }
             }
 
-            // Open Windows Strip with Focus ↵ & Move... Actions
+            // Live Open Windows Strip
             Item {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 82
@@ -347,7 +367,7 @@ PanelWindow {
                         required property var modelData
                         required property int index
                         readonly property bool pickingMove: root.moveTargetWindowIdx === index
-                        width: 474
+                        width: 514
                         height: 80
                         radius: Theme.cardRadius
                         color: Theme.bgPanelGlass
@@ -366,7 +386,7 @@ PanelWindow {
                                 color: Theme.bgTileAlt
                                 SvgIcon {
                                     anchors.centerIn: parent
-                                    name: (wPill.modelData.class || "").toLowerCase().includes("foot") ? "terminal" : "window"
+                                    name: (wPill.modelData.appClass || "").toLowerCase().includes("foot") ? "terminal" : "window"
                                     size: 16
                                     color: Theme.textSecondary
                                 }
@@ -377,17 +397,17 @@ PanelWindow {
                                 spacing: 2
                                 Text {
                                     Layout.fillWidth: true
-                                    text: wPill.modelData.class || "Application"
+                                    text: wPill.modelData.appClass
                                     color: Theme.textBone
                                     font.family: Theme.fontUI
-                                    font.pixelSize: 14
+                                    font.pixelSize: 13
                                     font.weight: Font.Medium
                                     elide: Text.ElideRight
                                     renderType: Text.NativeRendering
                                 }
                                 Text {
                                     Layout.fillWidth: true
-                                    text: (wPill.modelData.title || "") + " · WS 0" + (wPill.modelData.workspace ? wPill.modelData.workspace.id : 1)
+                                    text: wPill.modelData.title + " · WS 0" + wPill.modelData.wsId
                                     color: Theme.textMuted
                                     font.family: Theme.fontUI
                                     font.pixelSize: 11
@@ -396,7 +416,6 @@ PanelWindow {
                                 }
                             }
 
-                            // Focus CTA (Pistachio)
                             Rectangle {
                                 visible: !wPill.pickingMove
                                 Layout.preferredHeight: 30
@@ -418,8 +437,7 @@ PanelWindow {
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: {
-                                        const ws = wPill.modelData.workspace ? wPill.modelData.workspace.id : 1;
-                                        Hyprland.dispatch("hl.dsp.focus({ workspace = " + ws + " })");
+                                        Hyprland.dispatch("hl.dsp.focus({ workspace = " + wPill.modelData.wsId + " })");
                                         if (wPill.modelData.address) {
                                             Quickshell.execDetached(["hyprctl", "dispatch", "focuswindow", "address:" + wPill.modelData.address]);
                                         }
@@ -428,7 +446,6 @@ PanelWindow {
                                 }
                             }
 
-                            // Move... Button
                             Rectangle {
                                 visible: !wPill.pickingMove
                                 Layout.preferredHeight: 30
@@ -452,16 +469,15 @@ PanelWindow {
                                 }
                             }
 
-                            // Destination Workspace Selector when Move clicked
                             RowLayout {
                                 visible: wPill.pickingMove
                                 spacing: 4
                                 Repeater {
-                                    model: 4
+                                    model: [1, 2, 3, 4]
                                     Rectangle {
                                         id: destPill
-                                        required property int index
-                                        readonly property int targetWs: index + 1
+                                        required property int modelData
+                                        readonly property int targetWs: modelData
                                         width: 28; height: 28; radius: 14
                                         color: destM.containsMouse ? Theme.accent : Theme.bgTileAlt
                                         Text {
@@ -477,10 +493,10 @@ PanelWindow {
                                             hoverEnabled: true
                                             cursorShape: Qt.PointingHandCursor
                                             onClicked: {
-                                                Hyprland.dispatch("hl.dsp.focus({ workspace = " + (wPill.modelData.workspace ? wPill.modelData.workspace.id : 1) + " })");
+                                                Hyprland.dispatch("hl.dsp.focus({ workspace = " + wPill.modelData.wsId + " })");
                                                 Hyprland.dispatch("hl.dsp.window.move({ workspace = " + destPill.targetWs + " })");
                                                 root.moveTargetWindowIdx = -1;
-                                                ShellState.refreshHyprland();
+                                                Hyprland.refreshToplevels();
                                             }
                                         }
                                     }
@@ -497,7 +513,7 @@ PanelWindow {
                     }
                 }
 
-                // Calm empty state when no apps are open
+                // Empty State
                 Rectangle {
                     anchors.fill: parent
                     visible: root.displayWindows.length === 0
@@ -556,7 +572,7 @@ PanelWindow {
                         id: newWsRow
                         anchors.centerIn: parent
                         spacing: 6
-                        Text { text: "+  New workspace"; color: Theme.textBone; font.family: Theme.fontUI; font.pixelSize: 12 }
+                        Text { text: "+  Space 04"; color: Theme.textBone; font.family: Theme.fontUI; font.pixelSize: 12 }
                     }
                     MouseArea {
                         id: newWsM

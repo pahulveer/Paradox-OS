@@ -146,9 +146,11 @@ Item {
                             spacing: 8
 
                             SvgIcon {
-                                name: ShellState.wifiOn ? "wifi" : "wifi-off"
+                                name: ShellState.netType === "ethernet"
+                                    ? "ethernet"
+                                    : (ShellState.wifiOn ? "wifi" : "wifi-off")
                                 size: 13
-                                color: ShellState.wifiOn ? Theme.textBone : Theme.textMuted
+                                color: (ShellState.netType === "ethernet" || ShellState.wifiOn) ? Theme.textBone : Theme.textMuted
                             }
 
                             SvgIcon {
@@ -269,7 +271,7 @@ Item {
         }
     }
 
-    // 2. Left Floating App & Workspace Dock Rail (matches Figma PDF all desktop panels)
+    // 2. Left Floating App & Workspace Dock Rail (reserves 72px so tiled windows clear cleanly while Top bar spans 0..1280)
     PanelWindow {
         id: leftDock
         anchors {
@@ -280,11 +282,12 @@ Item {
         }
         implicitWidth: 46
         implicitHeight: dockCol.implicitHeight + 16
-        exclusiveZone: 0
+        exclusionMode: ExclusionMode.Normal
+        exclusiveZone: 60
         color: "transparent"
         visible: !ShellState.playMode && !ShellState.locked
         WlrLayershell.namespace: "paradox:dock"
-        WlrLayershell.layer: WlrLayer.Top
+        WlrLayershell.layer: WlrLayer.Bottom
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
         Rectangle {

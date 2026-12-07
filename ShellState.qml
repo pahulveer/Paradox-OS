@@ -47,7 +47,10 @@ Singleton {
     property bool hasBattery: false
     property string batteryDetail: "82% · AC"
     property bool wifiOn: true
+    property string netType: "wifi" // "ethernet" | "wifi"
+    property string netLabel: netType === "ethernet" ? "Ethernet" : "Wi-Fi"
     property string wifiDetail: "Connected"
+    property bool netConnected: true
     property bool btOn: false
     property string btDetail: "Off"
     property string powerMode: "Balanced" // "Balanced" | "Performance" | "Power saver"
@@ -543,8 +546,8 @@ Singleton {
             "  awk '/MemTotal:/ {t=$2} /MemAvailable:/ {a=$2} END {printf \"BAT=0|%d|AC\\n\", (t>0)?(100-(t-a)*100/t):82}' /proc/meminfo; " +
             "fi; " +
             "w=$(nmcli radio wifi 2>/dev/null || echo disabled); " +
-            "wn=$(nmcli -t -f NAME,TYPE connection show --active 2>/dev/null | head -n 1 | cut -d: -f1); " +
-            "echo \"WIFI=$w|$wn\"; " +
+            "con=$(nmcli -t -f TYPE,NAME connection show --active 2>/dev/null | grep -v '^loopback:' | head -n 1); " +
+            "echo \"WIFI=$w|$con\"; " +
             "bt=$(timeout 1 bluetoothctl show 2>/dev/null | grep -q 'Powered: yes' && echo on || echo off); " +
             "echo \"BT=$bt\"; " +
             "bl=$(brightnessctl -c backlight -m 2>/dev/null | head -n 1 | cut -d, -f4 | tr -d '%'); " +
@@ -585,11 +588,19 @@ Singleton {
                                 : (root.batteryPercent + "% · AC");
                         }
                     } else if (line.startsWith("WIFI=")) {
-                        const wp = line.substring(5).split("|");
-                        const enabled = wp[0] === "enabled";
-                        const activeName = (wp[1] || "").trim();
-                        root.wifiOn = enabled || activeName.length > 0;
-                        root.wifiDetail = activeName.length > 0 ? activeName : (enabled ? "Ready" : "Off");
+                        const rest = line.substring(5);
+                        const sep = rest.indexOf("|");
+                        const radio = (sep >= 0 ? rest.substring(0, sep) : rest).trim();
+                        const con = (sep >= 0 ? rest.substring(sep + 1) : "").trim();
+                        const cSep = con.indexOf(":");
+                        const conType = cSep >= 0 ? con.substring(0, cSep).trim() : "";
+                        const conName = cSep >= 0 ? con.substring(cSep + 1).trim() : con;
+                        const enabled = radio === "enabled";
+                        const isEth = conType === "802-3-ethernet" || conName.toLowerCase().includes("wired") || conName.toLowerCase().includes("ethernet");
+                        root.netType = isEth ? "ethernet" : "wifi";
+                        root.netConnected = conName.length > 0;
+                        root.wifiOn = enabled;
+                        root.wifiDetail = conName.length > 0 ? conName : (enabled ? "Ready" : "Off");
                     } else if (line.startsWith("BT=")) {
                         const on = line.substring(3).trim() === "on";
                         root.btOn = on;
