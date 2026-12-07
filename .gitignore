@@ -1,3 +1,7 @@
+*.mp4
+*.webm
+*.bak.*
+.DS_Store
 config/quickshell/state.json
 **/*.bak
 **/*.log
