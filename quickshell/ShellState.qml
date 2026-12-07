@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Mpris
+import Quickshell.Services.Notifications
 
 Singleton {
     id: root
@@ -21,21 +22,25 @@ Singleton {
     property bool sessionOpen: false
     property string sessionSelection: "" // "" | "restart" | "shutdown"
     property bool wheelOpen: false
+    // --- Shell UI States ---
     property bool locked: false
-    property bool widgetsVisible: true
     property bool calendarExpanded: false
 
-    // --- Persisted Theme & Preference States ---
-    property string themeMode: "moss"        // "moss" | "chalk"
-    property string accentId: "pistachio"    // "pistachio" | "terracotta" | "mist" | "orchid" | "chalk"
-    property string scalePreset: "comfortable" // "compact" | "comfortable" | "spacious"
-    property int cornerRadius: 16            // 8 | 12 | 16 | 24
-    property bool reduceMotion: false
-    property bool doNotDisturb: false
+    // --- Persisted Theme & Preference States (via FileView + JsonAdapter) ---
+    property alias themeMode: prefsAdapter.themeMode           // "moss" | "chalk"
+    property alias accentId: prefsAdapter.accentId             // "pistachio" | "terracotta" | "mist" | "orchid" | "chalk"
+    property alias scalePreset: prefsAdapter.scalePreset       // "compact" | "comfortable" | "spacious"
+    property alias cornerRadius: prefsAdapter.cornerRadius     // 8 | 12 | 16 | 24
+    property alias reduceMotion: prefsAdapter.reduceMotion
+    property alias doNotDisturb: prefsAdapter.doNotDisturb
+    property alias nightLight: prefsAdapter.nightLight
+    property alias widgetsVisible: prefsAdapter.widgetsVisible
+    property alias brightnessVal: prefsAdapter.brightnessVal
+    property alias focusDurationMins: prefsAdapter.focusDurationMins
     property bool notificationsMuted: doNotDisturb || playMode
-    property bool nightLight: false
     property bool highContrast: false
     property bool _prefsLoaded: false
+    property bool _reloadingFromDisk: false
 
     // --- Hardware & System Telemetry ---
     property real cpuPercent: 12
@@ -54,12 +59,10 @@ Singleton {
     property bool btOn: false
     property string btDetail: "Off"
     property string powerMode: "Balanced" // "Balanced" | "Performance" | "Power saver"
-    property int brightnessVal: 80
     property bool hasBacklight: false
     property string audioSinkLabel: "Built-in Audio"
 
     // --- Focus Session 50m Timer ---
-    property int focusDurationMins: 50
     property int focusSecondsLeft: 50 * 60
     property bool focusRunning: false
     readonly property string focusFormatted: {
@@ -74,44 +77,49 @@ Singleton {
     property var recentFiles: []
     property var clipboardItems: []
 
-    // --- Notifications & Banner Toasts ---
-    property int _notifSeq: 10
-    property var recentNotifications: [
-        {
-            id: 1,
-            source: "System",
-            title: "System is up to date",
-            body: "Your workspace is ready for what's next.",
-            time: "Now",
-            actionLabel: "",
-            actionTarget: ""
-        },
-        {
-            id: 2,
-            source: "Files",
-            title: "Transfer complete",
-            body: "paradox-wallpapers · ~/Pictures",
-            time: "8 min",
-            actionLabel: "Open folder",
-            actionTarget: "pictures"
-        },
-        {
-            id: 3,
-            source: "Focus",
-            title: "Focus session ready",
-            body: "50 minutes of uninterrupted flow.",
-            time: "21 min",
-            actionLabel: "",
-            actionTarget: ""
-        }
-    ]
+    // --- Real Notifications Server (org.freedesktop.Notifications) ---
+    readonly property alias notificationServer: notifServer
+    readonly property var trackedNotifications: notifServer.trackedNotifications
+    readonly property int notificationCount: (notifServer.trackedNotifications && notifServer.trackedNotifications.values)
+        ? notifServer.trackedNotifications.values.length
+        : 0
+    property var _notifTimestamps: ({})
     property var activeToast: null
 
-    // --- MPRIS Media + Calm Fallback ---
-    property bool demoMediaPlaying: true
-    property int demoMediaElapsed: 102 // 01:42
-    readonly property int demoMediaLength: 489 // 08:09
+    NotificationServer {
+        id: notifServer
+        keepOnReload: true
+        bodySupported: true
+        actionsSupported: true
+        persistenceSupported: true
 
+        onNotification: notification => {
+            notification.tracked = true;
+            const times = Object.assign({}, root._notifTimestamps);
+            times[notification.id] = Qt.formatDateTime(new Date(), "HH:mm");
+            root._notifTimestamps = times;
+
+            notification.closed.connect(() => {
+                if (root.activeToast === notification) {
+                    root.activeToast = null;
+                }
+                const nextTimes = Object.assign({}, root._notifTimestamps);
+                delete nextTimes[notification.id];
+                root._notifTimestamps = nextTimes;
+            });
+
+            if (!root.notificationsMuted && !root.notificationsOpen && !root.locked) {
+                root.activeToast = notification;
+                toastClearTimer.restart();
+            }
+        }
+    }
+
+    function notificationTime(id) {
+        return (_notifTimestamps && _notifTimestamps[id]) ? _notifTimestamps[id] : "Now";
+    }
+
+    // --- Live MPRIS Media Service ---
     readonly property var mprisPlayer: {
         if (!Mpris.players || !Mpris.players.values) return null;
         const vals = Mpris.players.values;
@@ -121,15 +129,18 @@ Singleton {
         return vals.length > 0 ? vals[0] : null;
     }
 
-    readonly property bool hasRealMedia: mprisPlayer !== null && (mprisPlayer.trackTitle || "").length > 0
-    readonly property bool mediaPlaying: hasRealMedia ? (mprisPlayer.playbackState === MprisPlaybackState.Playing) : demoMediaPlaying
-    readonly property string mediaTitle: hasRealMedia ? (mprisPlayer.trackTitle || "Unknown track") : "Weightless"
-    readonly property string mediaArtist: hasRealMedia ? (mprisPlayer.trackArtist || mprisPlayer.identity || "Media") : "Marconi Union"
-    readonly property string mediaSubLabel: hasRealMedia ? (mprisPlayer.identity || "Playing") : (demoMediaPlaying ? "Ambient" : "Paused")
-    readonly property int mediaElapsedSec: hasRealMedia ? Math.floor(mprisPlayer.position || 0) : demoMediaElapsed
-    readonly property int mediaLengthSec: hasRealMedia ? Math.max(1, Math.floor(mprisPlayer.length || 0)) : demoMediaLength
+    readonly property bool hasMediaPlayer: mprisPlayer !== null
+    readonly property bool mediaPlaying: mprisPlayer ? mprisPlayer.isPlaying : false
+    readonly property bool mediaCanToggle: mprisPlayer !== null && mprisPlayer.canTogglePlaying
+    readonly property bool mediaCanNext: mprisPlayer !== null && mprisPlayer.canGoNext
+    readonly property bool mediaCanPrev: mprisPlayer !== null && mprisPlayer.canGoPrevious
+    readonly property string mediaTitle: mprisPlayer ? ((mprisPlayer.trackTitle || "").length > 0 ? mprisPlayer.trackTitle : (mprisPlayer.identity || "Unknown track")) : "Nothing playing"
+    readonly property string mediaArtist: mprisPlayer ? ((mprisPlayer.trackArtist || "").length > 0 ? mprisPlayer.trackArtist : (mprisPlayer.identity || "Media")) : "No active player"
+    readonly property string mediaSubLabel: mprisPlayer ? (mprisPlayer.identity || (mprisPlayer.isPlaying ? "Playing" : "Paused")) : "Idle"
+    readonly property int mediaElapsedSec: mprisPlayer ? Math.max(0, Math.floor(mprisPlayer.position || 0)) : 0
+    readonly property int mediaLengthSec: mprisPlayer ? Math.max(0, Math.floor(mprisPlayer.length || 0)) : 0
     readonly property real mediaProgress: mediaLengthSec > 0 ? Math.max(0, Math.min(1, mediaElapsedSec / mediaLengthSec)) : 0
-    readonly property string mediaArtSource: (hasRealMedia && mprisPlayer.trackArtUrl) ? mprisPlayer.trackArtUrl : Qt.resolvedUrl("assets/album_sculpture.png")
+    readonly property string mediaArtSource: (mprisPlayer && mprisPlayer.trackArtUrl && mprisPlayer.trackArtUrl.length > 0) ? mprisPlayer.trackArtUrl : Qt.resolvedUrl("assets/album_sculpture.png")
 
     function formatDuration(sec) {
         const sTotal = Math.max(0, Math.floor(sec));
@@ -139,26 +150,20 @@ Singleton {
     }
 
     function mediaToggle() {
-        if (hasRealMedia && mprisPlayer.canTogglePlaying) {
+        if (mprisPlayer && mprisPlayer.canTogglePlaying) {
             mprisPlayer.togglePlaying();
-        } else {
-            demoMediaPlaying = !demoMediaPlaying;
         }
     }
 
     function mediaNext() {
-        if (hasRealMedia && mprisPlayer.canGoNext) {
+        if (mprisPlayer && mprisPlayer.canGoNext) {
             mprisPlayer.next();
-        } else {
-            demoMediaElapsed = 0;
         }
     }
 
     function mediaPrev() {
-        if (hasRealMedia && mprisPlayer.canGoPrevious) {
+        if (mprisPlayer && mprisPlayer.canGoPrevious) {
             mprisPlayer.previous();
-        } else {
-            demoMediaElapsed = Math.max(0, demoMediaElapsed - 15);
         }
     }
 
@@ -235,6 +240,7 @@ Singleton {
         if (locked) return;
         const next = !notificationsOpen;
         closeAll(next ? "notifications" : "");
+        if (next) activeToast = null;
         notificationsOpen = next;
     }
 
@@ -326,61 +332,35 @@ Singleton {
 
     // --- Notifications Helpers ---
     function pushNotification(source, title, body, actionLabel, actionTarget, liveNotifObj) {
-        _notifSeq += 1;
-        const entry = {
-            id: _notifSeq,
-            source: source || "System",
-            title: title || "Notification",
-            body: body || "",
-            time: "Now",
-            actionLabel: actionLabel || "",
-            actionTarget: actionTarget || "",
-            nativeObj: liveNotifObj || null
-        };
-        const list = [entry].concat(recentNotifications || []);
-        if (list.length > 18) list.length = 18;
-        recentNotifications = list;
-
-        if (!doNotDisturb && !playMode && !notificationsOpen && !locked) {
-            activeToast = entry;
-            toastClearTimer.restart();
-        }
-    }
-
-    function dismissNotification(id) {
-        const list = (recentNotifications || []).filter(n => n.id !== id);
-        recentNotifications = list;
-        if (activeToast && activeToast.id === id) {
-            activeToast = null;
-        }
+        Quickshell.execDetached([
+            "notify-send",
+            "-a", source || "Paradox",
+            title || "Notification",
+            body || ""
+        ]);
     }
 
     function clearAllNotifications() {
-        recentNotifications = [];
+        const vals = (notifServer.trackedNotifications && notifServer.trackedNotifications.values)
+            ? notifServer.trackedNotifications.values.slice()
+            : [];
+        for (let i = 0; i < vals.length; i++) {
+            if (vals[i]) vals[i].dismiss();
+        }
         activeToast = null;
     }
 
-    function triggerNotificationAction(entry) {
-        if (!entry) return;
-        if (entry.actionTarget === "pictures") {
-            Quickshell.execDetached(["sh", "-c", "xdg-open ~/Pictures 2>/dev/null || foot -D ~/Pictures &"]);
-        } else if (entry.actionTarget === "settings") {
-            openSettings("Overview");
-        } else if (entry.actionTarget === "spaces") {
-            toggleSpaces();
-        }
-        closeNotifications();
-    }
-
     // --- System Actions (Capture, Night Light, Brightness, Power Mode) ---
-    function toggleNightLight() {
-        nightLight = !nightLight;
+    function applyNightLight() {
         if (nightLight) {
             Quickshell.execDetached(["sh", "-c", "pkill wlsunset 2>/dev/null; wlsunset -t 4200 -T 4201 -S 23:58 -s 23:59 >/dev/null 2>&1 &"]);
         } else {
             Quickshell.execDetached(["sh", "-c", "pkill wlsunset 2>/dev/null || true"]);
         }
-        savePreferences();
+    }
+
+    function toggleNightLight() {
+        nightLight = !nightLight;
     }
 
     function setBrightness(val) {
@@ -389,7 +369,6 @@ Singleton {
         if (hasBacklight) {
             Quickshell.execDetached(["brightnessctl", "-c", "backlight", "set", clamped + "%"]);
         }
-        savePreferences();
     }
 
     function cyclePowerMode() {
@@ -414,42 +393,78 @@ Singleton {
         captureProc.running = true;
     }
 
-    // --- Preferences Persistence ---
+    // --- Preferences Persistence (FileView + JsonAdapter) ---
     function applyHyprRounding() {
         Quickshell.execDetached(["hyprctl", "eval", "hl.config({ decoration = { rounding = " + cornerRadius + " } })"]);
     }
 
-    function savePreferences() {
-        if (!_prefsLoaded) return;
-        const payload = JSON.stringify({
-            themeMode: themeMode,
-            accentId: accentId,
-            scalePreset: scalePreset,
-            cornerRadius: cornerRadius,
-            reduceMotion: reduceMotion,
-            doNotDisturb: doNotDisturb,
-            nightLight: nightLight,
-            brightnessVal: brightnessVal,
-            focusDurationMins: focusDurationMins
-        }, null, 2);
-        Quickshell.execDetached([
-            "sh", "-c",
-            "mkdir -p ~/.config/quickshell && cat > ~/.config/quickshell/state.json <<'PARADOX_EOF'\n" + payload + "\nPARADOX_EOF"
-        ]);
-    }
-
-    onThemeModeChanged: savePreferences()
-    onAccentIdChanged: savePreferences()
-    onScalePresetChanged: savePreferences()
     onCornerRadiusChanged: {
-        savePreferences();
         if (_prefsLoaded) applyHyprRounding();
     }
-    onReduceMotionChanged: savePreferences()
-    onDoNotDisturbChanged: savePreferences()
+    onNightLightChanged: {
+        if (_prefsLoaded) applyNightLight();
+    }
+    onFocusDurationMinsChanged: {
+        if (!focusRunning) focusSecondsLeft = focusDurationMins * 60;
+    }
+
+    FileView {
+        id: prefsFile
+        path: (Quickshell.env("HOME") || "/home/creberus") + "/.config/paradox/state.json"
+        watchChanges: true
+        printErrors: false
+
+        JsonAdapter {
+            id: prefsAdapter
+            property string themeMode: "moss"
+            property string accentId: "pistachio"
+            property string scalePreset: "comfortable"
+            property int cornerRadius: 16
+            property bool reduceMotion: false
+            property bool doNotDisturb: false
+            property bool nightLight: false
+            property bool widgetsVisible: true
+            property int brightnessVal: 80
+            property int focusDurationMins: 50
+        }
+
+        onFileChanged: {
+            root._reloadingFromDisk = true;
+            reload();
+        }
+
+        onLoaded: {
+            root._reloadingFromDisk = false;
+            root._prefsLoaded = true;
+            if (!root.focusRunning) {
+                root.focusSecondsLeft = root.focusDurationMins * 60;
+            }
+            root.applyHyprRounding();
+            root.applyNightLight();
+        }
+
+        onLoadFailed: error => {
+            root._reloadingFromDisk = false;
+            root._prefsLoaded = true;
+            if (error === FileViewError.FileNotFound) {
+                writeAdapter();
+            }
+        }
+
+        onAdapterUpdated: {
+            if (!root._prefsLoaded || root._reloadingFromDisk) return;
+            saveDebounce.restart();
+        }
+    }
+
+    Timer {
+        id: saveDebounce
+        interval: 100
+        repeat: false
+        onTriggered: prefsFile.writeAdapter()
+    }
 
     Component.onCompleted: {
-        loadPrefsProc.running = true;
         refreshTelemetry();
         refreshHyprland();
         refreshFiles();
@@ -464,20 +479,26 @@ Singleton {
 
     Timer {
         interval: 1000
-        running: root.focusRunning || (!root.hasRealMedia && root.demoMediaPlaying)
+        running: root.focusRunning
         repeat: true
         onTriggered: {
-            if (root.focusRunning) {
-                if (root.focusSecondsLeft > 0) {
-                    root.focusSecondsLeft -= 1;
-                }
-                if (root.focusSecondsLeft <= 0) {
-                    root.focusRunning = false;
-                    root.pushNotification("Focus", "Focus session finished", root.focusDurationMins + " minutes of uninterrupted flow.");
-                }
+            if (root.focusSecondsLeft > 0) {
+                root.focusSecondsLeft -= 1;
             }
-            if (!root.hasRealMedia && root.demoMediaPlaying) {
-                root.demoMediaElapsed = (root.demoMediaElapsed + 1) % root.demoMediaLength;
+            if (root.focusSecondsLeft <= 0) {
+                root.focusRunning = false;
+                root.pushNotification("Focus", "Focus session finished", root.focusDurationMins + " minutes of uninterrupted flow.");
+            }
+        }
+    }
+
+    Timer {
+        interval: 1000
+        running: root.mprisPlayer !== null && root.mprisPlayer.isPlaying
+        repeat: true
+        onTriggered: {
+            if (root.mprisPlayer) {
+                root.mprisPlayer.positionChanged();
             }
         }
     }
@@ -506,30 +527,6 @@ Singleton {
 
     function refreshFiles() {
         if (!filesProc.running) filesProc.running = true;
-    }
-
-    Process {
-        id: loadPrefsProc
-        command: ["sh", "-c", "cat ~/.config/quickshell/state.json 2>/dev/null || echo '{}'"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    const obj = JSON.parse(this.text.trim() || "{}");
-                    if (obj.themeMode === "moss" || obj.themeMode === "chalk") root.themeMode = obj.themeMode;
-                    if (obj.accentId) root.accentId = obj.accentId;
-                    if (obj.scalePreset) root.scalePreset = obj.scalePreset;
-                    if (typeof obj.cornerRadius === "number") root.cornerRadius = obj.cornerRadius;
-                    if (typeof obj.reduceMotion === "boolean") root.reduceMotion = obj.reduceMotion;
-                    if (typeof obj.doNotDisturb === "boolean") root.doNotDisturb = obj.doNotDisturb;
-                    if (typeof obj.brightnessVal === "number") root.brightnessVal = obj.brightnessVal;
-                    if (typeof obj.focusDurationMins === "number") {
-                        root.focusDurationMins = obj.focusDurationMins;
-                        root.focusSecondsLeft = obj.focusDurationMins * 60;
-                    }
-                } catch (e) {}
-                root._prefsLoaded = true;
-            }
-        }
     }
 
     Process {

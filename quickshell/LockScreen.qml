@@ -30,12 +30,14 @@ Item {
 
     PamContext {
         id: pam
-        config: "hyprlock"
-        user: "creberus"
+        config: "paradox-lock"
+        user: Quickshell.env("USER") || "creberus"
 
-        onPamMessage: {
+        onResponseRequiredChanged: {
             if (pam.responseRequired) {
-                pam.respond(root.pendingPassword);
+                const pw = root.pendingPassword;
+                root.pendingPassword = "";
+                pam.respond(pw);
             }
         }
 
@@ -46,6 +48,7 @@ Item {
                 root.errorText = "";
                 root.typedPassword = "";
                 root.showPowerSheet = false;
+                sessionLock.locked = false;
                 ShellState.unlock();
             } else {
                 root.errorText = "Incorrect password. Try again.";
@@ -73,6 +76,7 @@ Item {
         const started = pam.start();
         if (!started) {
             root.verifying = false;
+            root.pendingPassword = "";
             root.errorText = "Unable to start authentication.";
         }
     }
@@ -80,8 +84,11 @@ Item {
     Connections {
         target: ShellState
         function onLockedChanged() {
+            sessionLock.locked = ShellState.locked;
             if (ShellState.locked) {
                 root.errorText = "";
+                root.verifying = false;
+                root.pendingPassword = "";
                 root.showPowerSheet = false;
                 root.revealPassword = false;
                 root.typedPassword = "";
@@ -89,10 +96,10 @@ Item {
         }
     }
 
-    // Real Wayland ext-session-lock-v1 Lock (WlSessionLock + WlSessionLockSurface)
+    // Real Wayland ext-session-lock-v1 Lock (WlSessionLock + WlSessionLockSurface per screen)
     WlSessionLock {
         id: sessionLock
-        locked: ShellState.locked
+        locked: false
 
         WlSessionLockSurface {
             Rectangle {
@@ -205,7 +212,7 @@ Item {
                     Item { Layout.preferredHeight: 16 }
 
                     Text {
-                        text: "Welcome back, creberus"
+                        text: "Welcome back, " + (Quickshell.env("USER") || "creberus")
                         color: Theme.textBone
                         font.family: Theme.fontUI
                         font.pixelSize: 14
@@ -287,7 +294,10 @@ Item {
                                     anchors.fill: parent
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: root.revealPassword = !root.revealPassword
+                                    onClicked: {
+                                        root.revealPassword = !root.revealPassword;
+                                        passInput.forceActiveFocus();
+                                    }
                                 }
                             }
 

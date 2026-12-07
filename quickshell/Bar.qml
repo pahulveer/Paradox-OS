@@ -201,7 +201,7 @@ Item {
                         }
 
                         Rectangle {
-                            visible: ShellState.recentNotifications.length > 0 && !ShellState.doNotDisturb
+                            visible: ShellState.notificationCount > 0 && !ShellState.doNotDisturb
                             width: 5
                             height: 5
                             radius: 2.5

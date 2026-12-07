@@ -688,7 +688,8 @@ PanelWindow {
                                     Layout.preferredWidth: 28
                                     Layout.preferredHeight: 28
                                     radius: 14
-                                    color: mPlayMouse.containsMouse ? Theme.accentSoft : Theme.accent
+                                    opacity: ShellState.mediaCanToggle ? 1.0 : 0.45
+                                    color: mPlayMouse.containsMouse && ShellState.mediaCanToggle ? Theme.accentSoft : Theme.accent
                                     SvgIcon {
                                         anchors.centerIn: parent
                                         name: ShellState.mediaPlaying ? "pause" : "play"
@@ -699,7 +700,8 @@ PanelWindow {
                                         id: mPlayMouse
                                         anchors.fill: parent
                                         hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
+                                        enabled: ShellState.mediaCanToggle
+                                        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                                         onClicked: ShellState.mediaToggle()
                                     }
                                 }

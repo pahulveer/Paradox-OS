@@ -733,9 +733,9 @@ PanelWindow {
                                             ];
                                         }
                                         return [
-                                            { k: "Screen Locker",    v: "PAM (hyprlock) · Password required" },
+                                            { k: "Screen Locker",    v: "PAM (paradox-lock) · Password required" },
                                             { k: "Do Not Disturb",   v: ShellState.doNotDisturb ? "Enabled" : "Disabled" },
-                                            { k: "Notifications",    v: ShellState.recentNotifications.length + " stored" }
+                                            { k: "Notifications",    v: ShellState.notificationCount + " stored" }
                                         ];
                                     }
 

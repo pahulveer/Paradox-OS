@@ -126,7 +126,7 @@ PanelWindow {
                     }
                     Item { Layout.fillWidth: true }
                     Text {
-                        text: ShellState.mediaPlaying ? "Playing" : "Paused"
+                        text: ShellState.hasMediaPlayer ? (ShellState.mediaPlaying ? "Playing" : "Paused") : "Idle"
                         color: Theme.textMutedOnChalk
                         font.family: Theme.fontUI
                         font.pixelSize: 10
@@ -197,25 +197,28 @@ PanelWindow {
 
                     Rectangle {
                         width: 24; height: 24; radius: 12
-                        color: prevM.containsMouse ? "#181D3029" : "transparent"
+                        opacity: ShellState.mediaCanPrev ? 1.0 : 0.4
+                        color: prevM.containsMouse && ShellState.mediaCanPrev ? "#181D3029" : "transparent"
                         SvgIcon { anchors.centerIn: parent; name: "prev"; size: 12; color: Theme.textOnChalk }
-                        MouseArea { id: prevM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: ShellState.mediaPrev() }
+                        MouseArea { id: prevM; anchors.fill: parent; hoverEnabled: true; enabled: ShellState.mediaCanPrev; cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor; onClicked: ShellState.mediaPrev() }
                     }
 
                     Rectangle {
                         width: 28; height: 28; radius: 14
-                        color: playM.containsMouse ? "#241D3029" : "#121D3029"
+                        opacity: ShellState.mediaCanToggle ? 1.0 : 0.45
+                        color: playM.containsMouse && ShellState.mediaCanToggle ? "#241D3029" : "#121D3029"
                         border.width: 1
                         border.color: "#441D3029"
                         SvgIcon { anchors.centerIn: parent; name: ShellState.mediaPlaying ? "pause" : "play"; size: 12; color: Theme.textOnChalk }
-                        MouseArea { id: playM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: ShellState.mediaToggle() }
+                        MouseArea { id: playM; anchors.fill: parent; hoverEnabled: true; enabled: ShellState.mediaCanToggle; cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor; onClicked: ShellState.mediaToggle() }
                     }
 
                     Rectangle {
                         width: 24; height: 24; radius: 12
-                        color: nextM.containsMouse ? "#181D3029" : "transparent"
+                        opacity: ShellState.mediaCanNext ? 1.0 : 0.4
+                        color: nextM.containsMouse && ShellState.mediaCanNext ? "#181D3029" : "transparent"
                         SvgIcon { anchors.centerIn: parent; name: "next"; size: 12; color: Theme.textOnChalk }
-                        MouseArea { id: nextM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: ShellState.mediaNext() }
+                        MouseArea { id: nextM; anchors.fill: parent; hoverEnabled: true; enabled: ShellState.mediaCanNext; cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor; onClicked: ShellState.mediaNext() }
                     }
                 }
             }

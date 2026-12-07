@@ -3,7 +3,6 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
-import Quickshell.Services.Notifications
 
 Item {
     id: root
@@ -14,26 +13,6 @@ Item {
         target: "notifications"
         function toggle(): void { ShellState.toggleNotifications(); }
         function close(): void { ShellState.closeNotifications(); }
-    }
-
-    // Real Wayland org.freedesktop.Notifications server
-    NotificationServer {
-        keepOnReload: false
-        bodySupported: true
-        actionsSupported: true
-        persistenceSupported: true
-        onNotification: notif => {
-            notif.tracked = true;
-            const act = (notif.actions && notif.actions.length > 0) ? notif.actions[0].text : "";
-            ShellState.pushNotification(
-                notif.appName && notif.appName.length > 0 ? notif.appName : "System",
-                notif.summary || "Notification",
-                notif.body || "",
-                act,
-                "",
-                notif
-            );
-        }
     }
 
     // 1. Live Toast Popup (shown briefly when drawer is closed and DND is off)
@@ -74,7 +53,10 @@ Item {
                 RowLayout {
                     Layout.fillWidth: true
                     Text {
-                        text: ShellState.activeToast ? ShellState.activeToast.source : ""
+                        text: (ShellState.activeToast && ShellState.activeToast.appName && ShellState.activeToast.appName.length > 0)
+                            ? ShellState.activeToast.appName
+                            : "System"
+                        textFormat: Text.PlainText
                         color: Theme.accent
                         font.family: Theme.fontMono
                         font.pixelSize: 10
@@ -95,7 +77,8 @@ Item {
                 }
                 Text {
                     Layout.fillWidth: true
-                    text: ShellState.activeToast ? ShellState.activeToast.title : ""
+                    text: ShellState.activeToast ? (ShellState.activeToast.summary || "Notification") : ""
+                    textFormat: Text.PlainText
                     color: Theme.textBone
                     font.family: Theme.fontUI
                     font.pixelSize: 13
@@ -106,7 +89,8 @@ Item {
                 Text {
                     Layout.fillWidth: true
                     visible: text.length > 0
-                    text: ShellState.activeToast ? ShellState.activeToast.body : ""
+                    text: ShellState.activeToast ? (ShellState.activeToast.body || "") : ""
+                    textFormat: Text.PlainText
                     color: Theme.textSecondary
                     font.family: Theme.fontUI
                     font.pixelSize: 12
@@ -264,7 +248,7 @@ Item {
                 RowLayout {
                     Layout.fillWidth: true
                     Text {
-                        text: ShellState.recentNotifications.length + " recent"
+                        text: ShellState.notificationCount + " recent"
                         color: Theme.textMuted
                         font.family: Theme.fontUI
                         font.pixelSize: 11
@@ -273,7 +257,7 @@ Item {
                     Item { Layout.fillWidth: true }
                     Text {
                         text: "Clear all"
-                        visible: ShellState.recentNotifications.length > 0
+                        visible: ShellState.notificationCount > 0
                         color: clrMouse.containsMouse ? Theme.textBone : Theme.textSecondary
                         font.family: Theme.fontUI
                         font.pixelSize: 11
@@ -296,7 +280,7 @@ Item {
                     Layout.fillHeight: true
                     clip: true
                     spacing: 8
-                    model: ShellState.recentNotifications
+                    model: ShellState.trackedNotifications
                     boundsBehavior: Flickable.StopAtBounds
 
                     delegate: Rectangle {
@@ -320,7 +304,10 @@ Item {
                             RowLayout {
                                 Layout.fillWidth: true
                                 Text {
-                                    text: nCard.modelData.source || "System"
+                                    text: (nCard.modelData && nCard.modelData.appName && nCard.modelData.appName.length > 0)
+                                        ? nCard.modelData.appName
+                                        : "System"
+                                    textFormat: Text.PlainText
                                     color: Theme.textMuted
                                     font.family: Theme.fontUI
                                     font.pixelSize: 10
@@ -328,7 +315,7 @@ Item {
                                 }
                                 Item { Layout.fillWidth: true }
                                 Text {
-                                    text: nCard.modelData.time || "Now"
+                                    text: ShellState.notificationTime(nCard.modelData ? nCard.modelData.id : 0)
                                     color: Theme.textDim
                                     font.family: Theme.fontMono
                                     font.pixelSize: 10
@@ -345,14 +332,17 @@ Item {
                                         anchors.margins: -4
                                         hoverEnabled: true
                                         cursorShape: Qt.PointingHandCursor
-                                        onClicked: ShellState.dismissNotification(nCard.modelData.id)
+                                        onClicked: {
+                                            if (nCard.modelData) nCard.modelData.dismiss();
+                                        }
                                     }
                                 }
                             }
 
                             Text {
                                 Layout.fillWidth: true
-                                text: nCard.modelData.title || ""
+                                text: nCard.modelData ? (nCard.modelData.summary || "Notification") : ""
+                                textFormat: Text.PlainText
                                 color: Theme.textBone
                                 font.family: Theme.fontUI
                                 font.pixelSize: 13
@@ -364,7 +354,8 @@ Item {
                             Text {
                                 Layout.fillWidth: true
                                 visible: text.length > 0
-                                text: nCard.modelData.body || ""
+                                text: nCard.modelData ? (nCard.modelData.body || "") : ""
+                                textFormat: Text.PlainText
                                 color: Theme.textSecondary
                                 font.family: Theme.fontUI
                                 font.pixelSize: 12
@@ -372,30 +363,44 @@ Item {
                                 renderType: Text.NativeRendering
                             }
 
-                            Rectangle {
-                                visible: (nCard.modelData.actionLabel || "").length > 0
+                            Flow {
+                                Layout.fillWidth: true
                                 Layout.topMargin: 4
-                                Layout.preferredHeight: 24
-                                Layout.preferredWidth: actLbl.implicitWidth + 18
-                                radius: 12
-                                color: actM.containsMouse ? Theme.bgTileHover : Theme.bgTileAlt
-                                border.width: 1
-                                border.color: Theme.borderHairline
-                                Text {
-                                    id: actLbl
-                                    anchors.centerIn: parent
-                                    text: (nCard.modelData.actionLabel || "") + "  →"
-                                    color: Theme.textBone
-                                    font.family: Theme.fontUI
-                                    font.pixelSize: 10
-                                    renderType: Text.NativeRendering
-                                }
-                                MouseArea {
-                                    id: actM
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: ShellState.triggerNotificationAction(nCard.modelData)
+                                spacing: 6
+                                visible: nCard.modelData && nCard.modelData.actions && nCard.modelData.actions.length > 0
+
+                                Repeater {
+                                    model: nCard.modelData ? nCard.modelData.actions : []
+                                    delegate: Rectangle {
+                                        id: actChip
+                                        required property var modelData
+                                        height: 24
+                                        width: actLbl.implicitWidth + 18
+                                        radius: 12
+                                        color: actM.containsMouse ? Theme.bgTileHover : Theme.bgTileAlt
+                                        border.width: 1
+                                        border.color: Theme.borderHairline
+                                        Text {
+                                            id: actLbl
+                                            anchors.centerIn: parent
+                                            text: (actChip.modelData ? (actChip.modelData.text || "Open") : "Open") + "  →"
+                                            textFormat: Text.PlainText
+                                            color: Theme.textBone
+                                            font.family: Theme.fontUI
+                                            font.pixelSize: 10
+                                            renderType: Text.NativeRendering
+                                        }
+                                        MouseArea {
+                                            id: actM
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: {
+                                                if (actChip.modelData) actChip.modelData.invoke();
+                                                ShellState.closeNotifications();
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -403,7 +408,7 @@ Item {
 
                     Text {
                         anchors.centerIn: parent
-                        visible: ShellState.recentNotifications.length === 0
+                        visible: ShellState.notificationCount === 0
                         text: "No recent notifications"
                         color: Theme.textMuted
                         font.family: Theme.fontUI

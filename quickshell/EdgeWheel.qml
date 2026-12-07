@@ -16,14 +16,15 @@ PanelWindow {
     property int sessionSubIdx: 0
     property bool captureFullScreen: false
 
-    // Repurposed Non-Control-Center Crown Modes (Spaces, Focus, Capture, Window, Launch, Session)
+    // Repurposed Non-Control-Center Crown Modes (Spaces, Focus, Capture, Window, Launch, Session, Media)
     readonly property var modes: [
         { id: "spaces",  num: "01", label: "Spaces",  icon: "spaces",       hint: "Arm & scroll workspaces 1–4" },
         { id: "focus",   num: "02", label: "Focus",   icon: "moon",         hint: "Start/pause flow or tune mins" },
         { id: "capture", num: "03", label: "Capture", icon: "capture",      hint: "Region snip or full screen" },
         { id: "window",  num: "04", label: "Window",  icon: "window",       hint: "Move focused app to space" },
         { id: "launch",  num: "05", label: "Launch",  icon: "paradox-grid", hint: "Apps, Terminal, Files, Settings" },
-        { id: "session", num: "06", label: "Session", icon: "power",        hint: "Lock, Suspend or Power guard" }
+        { id: "session", num: "06", label: "Session", icon: "power",        hint: "Lock, Suspend or Power guard" },
+        { id: "media",   num: "07", label: "Media",   icon: "play",         hint: "Play/pause · Tune for prev/next" }
     ]
 
     readonly property int curWsId: Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 1
@@ -84,6 +85,7 @@ PanelWindow {
         if (m === "capture") return captureFullScreen ? "Full screen" : "Select region";
         if (m === "window") return "Move → WS 0" + windowTargetWs;
         if (m === "launch") return "Open · " + launchTargetName;
+        if (m === "media") return ShellState.mediaTitle;
         return sessionTargetName;
     }
 
@@ -94,6 +96,7 @@ PanelWindow {
         if (m === "capture") return "Snap now";
         if (m === "window") return "Move app";
         if (m === "launch") return "Open";
+        if (m === "media") return ShellState.hasMediaPlayer ? (ShellState.mediaPlaying ? "Pause" : "Play") : "Idle";
         return "Trigger";
     }
 
@@ -114,6 +117,9 @@ PanelWindow {
             windowTargetWs = ((windowTargetWs - 1 + (delta > 0 ? 1 : 3)) % 4) + 1;
         } else if (m === "launch") {
             launchSubIdx = (launchSubIdx + (delta > 0 ? 1 : 3)) % 4;
+        } else if (m === "media") {
+            if (delta > 0) ShellState.mediaNext();
+            else ShellState.mediaPrev();
         } else if (m === "session") {
             sessionSubIdx = (sessionSubIdx + (delta > 0 ? 1 : 3)) % 4;
         }
@@ -142,6 +148,8 @@ PanelWindow {
             else if (launchSubIdx === 1) Quickshell.execDetached(["foot"]);
             else if (launchSubIdx === 2) ShellState.toggleLauncher("files");
             else ShellState.openSettings("Appearance");
+        } else if (m === "media") {
+            ShellState.mediaToggle();
         } else if (m === "session") {
             ShellState.closeWheel();
             if (sessionSubIdx === 0) ShellState.toggleSession();
@@ -294,8 +302,8 @@ PanelWindow {
                 id: arcNode
                 required property var modelData
                 required property int index
-                // Spread from top-left (230°) down to bottom-left (130°) around center (410, 190)
-                readonly property real angleRad: (230 - index * 20) * Math.PI / 180
+                // Spread from top-left (234°) down to bottom-left (126°) around center (410, 190)
+                readonly property real angleRad: (234 - index * 18) * Math.PI / 180
                 readonly property real orbitR: 158
                 readonly property bool isSelected: root.selectedIdx === index
                 x: 410 + Math.cos(angleRad) * orbitR - width / 2
@@ -312,7 +320,9 @@ PanelWindow {
 
                 SvgIcon {
                     anchors.centerIn: parent
-                    name: arcNode.modelData.icon
+                    name: arcNode.modelData.id === "media"
+                        ? (ShellState.mediaPlaying ? "pause" : "play")
+                        : arcNode.modelData.icon
                     size: 13
                     color: arcNode.isSelected ? Theme.textOnAccent : Theme.textSecondary
                 }
