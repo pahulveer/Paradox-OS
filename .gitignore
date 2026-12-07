@@ -1,3 +1,3 @@
-quickshell/state.json
+config/quickshell/state.json
 **/*.bak
 **/*.log

@@ -82,3 +82,8 @@ hl.on("hyprland.start", function()
     -- Lock with Paradox PAM WlSessionLock immediately after boot
     hl.exec_cmd("sh -c 'for i in $(seq 1 30); do qs ipc call paradox lock && break; sleep 0.2; done'")
 end)
+
+-- Paradox OS unified GTK & Qt app theming
+hl.env("GTK_THEME", "adw-gtk3-dark")
+hl.env("QT_QPA_PLATFORM", "wayland;xcb")
+hl.env("QT_QPA_PLATFORMTHEME", "qt6ct")

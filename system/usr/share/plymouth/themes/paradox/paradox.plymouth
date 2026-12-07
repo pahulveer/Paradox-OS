@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Paradox OS
+Description=Minimal Void/Bone boot splash for Paradox OS
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/paradox
+ScriptFile=/usr/share/plymouth/themes/paradox/paradox.script
