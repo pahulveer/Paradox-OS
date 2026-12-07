@@ -11,8 +11,10 @@ hl.config({
     debug = {
         vfr = true,
     },
+    -- Wayland lockscreen crash safety
     misc = {
         disable_hyprland_guiutils_check = true,
+        allow_session_lock_restore = true,
     },
     general = {
         gaps_in = 6,
@@ -69,8 +71,14 @@ hl.bind("SUPER + G", hl.dsp.exec_cmd("qs ipc call paradox togglePlayMode"))
 hl.bind("ALT + G", hl.dsp.exec_cmd("qs ipc call paradox togglePlayMode"))
 hl.bind("SUPER + SHIFT + S", hl.dsp.exec_cmd("qs ipc call paradox captureRegion"))
 
+-- Backend daemons (clipboard history, portals env, polkit agent, shell)
 hl.on("hyprland.start", function()
     hl.exec_cmd("vmtoolsd -n vmusr")
-    hl.exec_cmd("wl-paste --watch cliphist store")
+    hl.exec_cmd("systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP")
+    hl.exec_cmd("wl-paste --type text --watch cliphist store")
+    hl.exec_cmd("wl-paste --type image --watch cliphist store")
+    hl.exec_cmd("/usr/libexec/hyprpolkitagent || /usr/libexec/kf6/polkit-kde-authentication-agent-1 || lxqt-policykit-agent")
     hl.exec_cmd("quickshell")
+    -- Lock with Paradox PAM WlSessionLock immediately after boot
+    hl.exec_cmd("sh -c 'for i in $(seq 1 30); do qs ipc call paradox lock && break; sleep 0.2; done'")
 end)
