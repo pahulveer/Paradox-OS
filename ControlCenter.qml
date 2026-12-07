@@ -1,631 +1,871 @@
-import QtQuick
-import QtQuick.Layouts
-import QtQuick.Controls
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Services.Pipewire
+import QtQuick
+import QtQuick.Layouts
 
 PanelWindow {
     id: root
 
-    property bool wifiEnabled: true
-    property bool btEnabled: false
-    property bool hasBacklight: false
-    property int brightnessPercent: 40
-
+    property bool open: ShellState.controlOpen
     readonly property var sink: Pipewire.defaultAudioSink
     readonly property var sinkAudio: sink ? sink.audio : null
+    readonly property int volPct: sinkAudio ? Math.round(sinkAudio.volume * 100) : 0
 
-    anchors {
-        top: true
-        bottom: true
-        left: true
-        right: true
-    }
-
+    anchors { top: true; bottom: true; left: true; right: true }
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
-    visible: ShellState.controlOpen
-
-    WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "paradox:controlcenter"
-    WlrLayershell.keyboardFocus: ShellState.controlOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
-
-    IpcHandler {
-        target: "controlcenter"
-        function toggle(): void {
-            ShellState.toggleControl();
-        }
-        function close(): void {
-            ShellState.closeControl();
-        }
-    }
+    WlrLayershell.layer: WlrLayer.Overlay
+    WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+    visible: root.open || slideAnim.running
 
     PwObjectTracker {
         objects: [Pipewire.defaultAudioSink]
     }
 
-    SystemClock {
-        id: clock
-        precision: SystemClock.Minutes
+    IpcHandler {
+        target: "controlcenter"
+        function toggle(): void { ShellState.toggleControl(); }
+        function close(): void { ShellState.closeControl(); }
     }
 
-    Process {
-        id: wifiProbe
-        command: ["nmcli", "radio", "wifi"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const s = this.text.trim().toLowerCase();
-                if (s === "enabled" || s === "disabled") {
-                    root.wifiEnabled = (s === "enabled");
-                }
-            }
-        }
-    }
-
-    Process {
-        id: btProbe
-        command: ["sh", "-c", "timeout 1 bluetoothctl show 2>/dev/null | awk '/Powered:/ {print $2; exit}'"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const s = this.text.trim().toLowerCase();
-                if (s === "yes" || s === "no") {
-                    root.btEnabled = (s === "yes");
-                }
-            }
-        }
-    }
-
-    Process {
-        id: brightProbe
-        command: ["sh", "-c", "brightnessctl -c backlight -m 2>/dev/null | head -n 1"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const line = this.text.trim();
-                if (line.length > 0) {
-                    const parts = line.split(",");
-                    if (parts.length >= 4) {
-                        const pct = parseInt(parts[3].replace("%", ""), 10);
-                        if (!isNaN(pct)) {
-                            root.hasBacklight = true;
-                            root.brightnessPercent = Math.max(0, Math.min(100, pct));
-                            return;
-                        }
-                    }
-                }
-                root.hasBacklight = false;
-            }
-        }
-    }
-
-    Connections {
-        target: ShellState
-        function onControlOpenChanged() {
-            if (ShellState.controlOpen) {
-                focusScope.forceActiveFocus();
-                if (!wifiProbe.running) wifiProbe.running = true;
-                if (!btProbe.running) btProbe.running = true;
-                if (!brightProbe.running) brightProbe.running = true;
-            }
-        }
-    }
-
-    Connections {
-        target: root.sinkAudio
-        function onVolumeChanged() {
-            if (root.sinkAudio && !volumeSlider.pressed) {
-                volumeSlider.value = Math.min(100, Math.max(0, Math.round(root.sinkAudio.volume * 100)));
-            }
+    onOpenChanged: {
+        if (root.open) {
+            ShellState.refreshTelemetry();
+            keySink.forceActiveFocus();
         }
     }
 
     Item {
-        id: focusScope
+        id: keySink
         anchors.fill: parent
-        focus: ShellState.controlOpen
         Keys.onEscapePressed: ShellState.closeControl()
+    }
+
+    // Subtle click-outside backdrop
+    Rectangle {
+        anchors.fill: parent
+        color: Theme.isLight ? "#2010211D" : "#4408120F"
+        opacity: root.open ? 1.0 : 0.0
+        Behavior on opacity { NumberAnimation { duration: Theme.animMid; easing.type: Easing.OutCubic } }
 
         MouseArea {
             anchors.fill: parent
             onClicked: ShellState.closeControl()
         }
+    }
 
-        // Top-right matte card (width 340, bgSurface, radius 14, 1px borderSubtle)
-        Rectangle {
-            id: drawerCard
-            width: 340
-            implicitHeight: drawerCol.implicitHeight + 32
-            anchors.top: parent.top
-            anchors.right: parent.right
-            anchors.topMargin: 42
-            anchors.rightMargin: 12
+    // Side-Docked Control Center Drawer (matches PDF Device controls + Quick access cards)
+    Item {
+        id: drawer
+        width: 344
+        anchors {
+            top: parent.top
+            bottom: parent.bottom
+            right: parent.right
+            topMargin: 52
+            bottomMargin: 36
+            rightMargin: 14
+        }
 
-            color: Theme.bgSurface
-            radius: 14
-            border.width: 1
-            border.color: Theme.borderSubtle
-
-            MouseArea {
-                anchors.fill: parent
-                onClicked: function(mouse) { mouse.accepted = true; }
+        transform: Translate {
+            x: root.open ? 0 : 374
+            Behavior on x {
+                NumberAnimation { id: slideAnim; duration: Theme.animMid; easing.type: Easing.OutCubic }
             }
+        }
 
-            ColumnLayout {
-                id: drawerCol
-                anchors.top: parent.top
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.margins: 16
-                spacing: 10
+        // Eat background clicks inside drawer bounds
+        MouseArea { anchors.fill: parent }
 
-                // Header: Control + Date
-                RowLayout {
-                    Layout.fillWidth: true
+        ColumnLayout {
+            anchors.fill: parent
+            spacing: 10
 
-                    Text {
-                        text: "Control"
-                        color: Theme.textBone
-                        font.family: Theme.fontUI
-                        font.pixelSize: 20
-                        font.weight: Font.Medium
-                        renderType: Text.NativeRendering
-                    }
+            // Top Card: Device controls
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                radius: Theme.panelRadius
+                color: Theme.bgPanelGlass
+                border.width: 1
+                border.color: Theme.borderHairline
 
-                    Item { Layout.fillWidth: true }
-
-                    Text {
-                        text: Qt.formatDateTime(clock.date, "ddd dd MMM")
-                        color: Theme.textMuted
-                        font.family: Theme.fontMono
-                        font.pixelSize: 11
-                        renderType: Text.NativeRendering
-                    }
-                }
-
-                // Toggle Row 1: Wi-Fi
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 30
-                    spacing: 10
-
-                    Text {
-                        text: "wifi"
-                        color: root.wifiEnabled ? Theme.textBone : Theme.textMuted
-                        font.family: Theme.fontIcons
-                        font.pixelSize: 16
-                        renderType: Text.NativeRendering
-                    }
-
-                    Text {
-                        text: "Wi-Fi"
-                        color: Theme.textBone
-                        font.family: Theme.fontUI
-                        font.pixelSize: 13
-                        renderType: Text.NativeRendering
-                        Layout.fillWidth: true
-                    }
-
-                    Rectangle {
-                        Layout.preferredWidth: 74
-                        Layout.preferredHeight: 24
-                        radius: 7
-                        color: Theme.bgElevated
-                        border.width: 1
-                        border.color: Theme.borderSubtle
-
-                        Row {
-                            anchors.centerIn: parent
-                            spacing: 2
-
-                            Rectangle {
-                                width: 34
-                                height: 20
-                                radius: 5
-                                color: root.wifiEnabled ? Theme.textBone : "transparent"
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: "On"
-                                    color: root.wifiEnabled ? Theme.bgVoid : Theme.textMuted
-                                    font.family: Theme.fontUI
-                                    font.pixelSize: 11
-                                    font.weight: Font.Medium
-                                    renderType: Text.NativeRendering
-                                }
-                            }
-
-                            Rectangle {
-                                width: 34
-                                height: 20
-                                radius: 5
-                                color: !root.wifiEnabled ? Theme.textBone : "transparent"
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: "Off"
-                                    color: !root.wifiEnabled ? Theme.bgVoid : Theme.textMuted
-                                    font.family: Theme.fontUI
-                                    font.pixelSize: 11
-                                    font.weight: Font.Medium
-                                    renderType: Text.NativeRendering
-                                }
-                            }
-                        }
-
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                root.wifiEnabled = !root.wifiEnabled;
-                                Quickshell.execDetached(["nmcli", "radio", "wifi", root.wifiEnabled ? "on" : "off"]);
-                            }
-                        }
-                    }
-                }
-
-                Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.borderSubtle }
-
-                // Toggle Row 2: Bluetooth
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 30
-                    spacing: 10
-
-                    Text {
-                        text: "bluetooth"
-                        color: root.btEnabled ? Theme.textBone : Theme.textMuted
-                        font.family: Theme.fontIcons
-                        font.pixelSize: 16
-                        renderType: Text.NativeRendering
-                    }
-
-                    Text {
-                        text: "Bluetooth"
-                        color: Theme.textBone
-                        font.family: Theme.fontUI
-                        font.pixelSize: 13
-                        renderType: Text.NativeRendering
-                        Layout.fillWidth: true
-                    }
-
-                    Rectangle {
-                        Layout.preferredWidth: 74
-                        Layout.preferredHeight: 24
-                        radius: 7
-                        color: Theme.bgElevated
-                        border.width: 1
-                        border.color: Theme.borderSubtle
-
-                        Row {
-                            anchors.centerIn: parent
-                            spacing: 2
-
-                            Rectangle {
-                                width: 34
-                                height: 20
-                                radius: 5
-                                color: root.btEnabled ? Theme.textBone : "transparent"
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: "On"
-                                    color: root.btEnabled ? Theme.bgVoid : Theme.textMuted
-                                    font.family: Theme.fontUI
-                                    font.pixelSize: 11
-                                    font.weight: Font.Medium
-                                    renderType: Text.NativeRendering
-                                }
-                            }
-
-                            Rectangle {
-                                width: 34
-                                height: 20
-                                radius: 5
-                                color: !root.btEnabled ? Theme.textBone : "transparent"
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: "Off"
-                                    color: !root.btEnabled ? Theme.bgVoid : Theme.textMuted
-                                    font.family: Theme.fontUI
-                                    font.pixelSize: 11
-                                    font.weight: Font.Medium
-                                    renderType: Text.NativeRendering
-                                }
-                            }
-                        }
-
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                root.btEnabled = !root.btEnabled;
-                                Quickshell.execDetached(["bluetoothctl", "power", root.btEnabled ? "on" : "off"]);
-                            }
-                        }
-                    }
-                }
-
-                Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.borderSubtle }
-
-                // Toggle Row 3: Play mode
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 30
-                    spacing: 10
-
-                    Text {
-                        text: "sports_esports"
-                        color: ShellState.playMode ? Theme.accentPlay : Theme.textBone
-                        font.family: Theme.fontIcons
-                        font.pixelSize: 16
-                        renderType: Text.NativeRendering
-                    }
-
-                    Text {
-                        text: "Play mode"
-                        color: Theme.textBone
-                        font.family: Theme.fontUI
-                        font.pixelSize: 13
-                        renderType: Text.NativeRendering
-                        Layout.fillWidth: true
-                    }
-
-                    Rectangle {
-                        Layout.preferredWidth: 74
-                        Layout.preferredHeight: 24
-                        radius: 7
-                        color: Theme.bgElevated
-                        border.width: 1
-                        border.color: Theme.borderSubtle
-
-                        Row {
-                            anchors.centerIn: parent
-                            spacing: 2
-
-                            Rectangle {
-                                width: 34
-                                height: 20
-                                radius: 5
-                                color: ShellState.playMode ? Theme.accentPlay : "transparent"
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: "On"
-                                    color: ShellState.playMode ? Theme.bgVoid : Theme.textMuted
-                                    font.family: Theme.fontUI
-                                    font.pixelSize: 11
-                                    font.weight: Font.Medium
-                                    renderType: Text.NativeRendering
-                                }
-                            }
-
-                            Rectangle {
-                                width: 34
-                                height: 20
-                                radius: 5
-                                color: !ShellState.playMode ? Theme.textBone : "transparent"
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: "Off"
-                                    color: !ShellState.playMode ? Theme.bgVoid : Theme.textMuted
-                                    font.family: Theme.fontUI
-                                    font.pixelSize: 11
-                                    font.weight: Font.Medium
-                                    renderType: Text.NativeRendering
-                                }
-                            }
-                        }
-
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: ShellState.togglePlayMode()
-                        }
-                    }
-                }
-
-                Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.borderSubtle }
-
-                // Volume Slider
                 ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 4
+                    anchors.fill: parent
+                    anchors.margins: 16
+                    spacing: 11
 
+                    // Title + Settings button
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: 6
-
                         Text {
-                            text: (root.sinkAudio && root.sinkAudio.muted) ? "volume_off" : "volume_up"
-                            color: Theme.textMuted
-                            font.family: Theme.fontIcons
+                            text: "Device controls"
+                            color: Theme.textBone
+                            font.family: Theme.fontUI
                             font.pixelSize: 16
+                            font.weight: Font.Medium
                             renderType: Text.NativeRendering
                         }
+                        Item { Layout.fillWidth: true }
+                        Rectangle {
+                            height: 24
+                            width: setTxt.implicitWidth + 14
+                            radius: 12
+                            color: setMouse.containsMouse ? Theme.bgTileHover : Theme.bgTile
+                            Text {
+                                id: setTxt
+                                anchors.centerIn: parent
+                                text: "Settings"
+                                color: Theme.textSecondary
+                                font.family: Theme.fontUI
+                                font.pixelSize: 10
+                                font.weight: Font.Medium
+                                renderType: Text.NativeRendering
+                            }
+                            MouseArea {
+                                id: setMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: ShellState.openSettings("Overview")
+                            }
+                        }
+                    }
 
+                    // Battery / System sub-row
+                    RowLayout {
+                        Layout.fillWidth: true
                         Text {
-                            text: "Volume · " + (root.sinkAudio ? Math.round(volumeSlider.value) : 0)
+                            text: ShellState.hasBattery ? "Battery" : "Power & Memory"
                             color: Theme.textMuted
-                            font.family: Theme.fontMono
+                            font.family: Theme.fontUI
                             font.pixelSize: 11
                             renderType: Text.NativeRendering
                         }
                         Item { Layout.fillWidth: true }
                         Text {
-                            text: (root.sinkAudio && root.sinkAudio.muted) ? "Muted" : ""
-                            color: Theme.accentPlay
-                            font.family: Theme.fontMono
-                            font.pixelSize: 10
-                            renderType: Text.NativeRendering
-                            visible: text.length > 0
-                        }
-                    }
-
-                    Slider {
-                        id: volumeSlider
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 18
-                        from: 0
-                        to: 100
-                        enabled: root.sinkAudio !== null
-                        value: root.sinkAudio ? Math.min(100, Math.max(0, Math.round(root.sinkAudio.volume * 100))) : 0
-                        onMoved: {
-                            if (root.sinkAudio) {
-                                root.sinkAudio.volume = value / 100.0;
-                            }
-                        }
-
-                        background: Rectangle {
-                            x: volumeSlider.leftPadding
-                            y: volumeSlider.topPadding + volumeSlider.availableHeight / 2 - height / 2
-                            width: volumeSlider.availableWidth
-                            height: 4
-                            radius: 2
-                            color: Theme.bgElevated
-
-                            Rectangle {
-                                width: volumeSlider.visualPosition * parent.width
-                                height: parent.height
-                                radius: 2
-                                color: Theme.textBone
-                            }
-                        }
-
-                        handle: Rectangle {
-                            x: volumeSlider.leftPadding + volumeSlider.visualPosition * (volumeSlider.availableWidth - width)
-                            y: volumeSlider.topPadding + volumeSlider.availableHeight / 2 - height / 2
-                            width: 12
-                            height: 12
-                            radius: 6
+                            text: ShellState.batteryDetail
                             color: Theme.textBone
-                        }
-                    }
-                }
-
-                // Brightness Slider
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 4
-
-                    RowLayout {
-                        spacing: 6
-                        Text {
-                            text: "brightness_6"
-                            color: Theme.textMuted
-                            font.family: Theme.fontIcons
-                            font.pixelSize: 16
-                            renderType: Text.NativeRendering
-                        }
-                        Text {
-                            text: "Brightness · " + root.brightnessPercent
-                            color: Theme.textMuted
                             font.family: Theme.fontMono
                             font.pixelSize: 11
                             renderType: Text.NativeRendering
                         }
                     }
 
-                    Slider {
-                        id: brightSlider
+                    // 2x2 Separate Toggle / Detail Target Grid
+                    GridLayout {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 18
-                        from: 0
-                        to: 100
-                        value: root.brightnessPercent
-                        onMoved: {
-                            root.brightnessPercent = Math.round(value);
-                            if (root.hasBacklight) {
-                                Quickshell.execDetached(["brightnessctl", "-c", "backlight", "set", root.brightnessPercent + "%"]);
-                            }
-                        }
+                        columns: 2
+                        rowSpacing: 8
+                        columnSpacing: 8
 
-                        background: Rectangle {
-                            x: brightSlider.leftPadding
-                            y: brightSlider.topPadding + brightSlider.availableHeight / 2 - height / 2
-                            width: brightSlider.availableWidth
-                            height: 4
-                            radius: 2
-                            color: Theme.bgElevated
-
-                            Rectangle {
-                                width: brightSlider.visualPosition * parent.width
-                                height: parent.height
-                                radius: 2
-                                color: Theme.textBone
-                            }
-                        }
-
-                        handle: Rectangle {
-                            x: brightSlider.leftPadding + brightSlider.visualPosition * (brightSlider.availableWidth - width)
-                            y: brightSlider.topPadding + brightSlider.availableHeight / 2 - height / 2
-                            width: 12
-                            height: 12
-                            radius: 6
-                            color: Theme.textBone
-                        }
-                    }
-                }
-
-                // Recent Notifications
-                Text {
-                    text: "Recent"
-                    color: Theme.textMuted
-                    font.family: Theme.fontUI
-                    font.pixelSize: 11
-                    font.weight: Font.Medium
-                    renderType: Text.NativeRendering
-                }
-
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 6
-
-                    Repeater {
-                        model: ShellState.recentNotifications
-
-                        delegate: Rectangle {
-                            required property var modelData
+                        // Tile 1: Wi-Fi
+                        Rectangle {
                             Layout.fillWidth: true
-                            implicitHeight: notifCol.implicitHeight + 16
-                            radius: 10
-                            color: Theme.bgElevated
+                            Layout.preferredHeight: 68
+                            radius: Theme.tileRadius
+                            color: ShellState.wifiOn ? Theme.accent : Theme.bgTile
                             border.width: 1
-                            border.color: Theme.borderSubtle
+                            border.color: ShellState.wifiOn ? "transparent" : Theme.borderHairline
+                            Behavior on color { ColorAnimation { duration: Theme.animFast } }
 
                             ColumnLayout {
-                                id: notifCol
                                 anchors.fill: parent
                                 anchors.margins: 10
-                                spacing: 2
+                                spacing: 6
 
                                 RowLayout {
                                     Layout.fillWidth: true
-
                                     Text {
-                                        text: modelData.title || ""
+                                        text: "Wi-Fi"
+                                        color: ShellState.wifiOn ? Theme.textOnAccent : Theme.textBone
+                                        font.family: Theme.fontUI
+                                        font.pixelSize: 12
+                                        font.weight: Font.Medium
+                                        renderType: Text.NativeRendering
+                                    }
+                                    Item { Layout.fillWidth: true }
+                                    // Separate switch target
+                                    Rectangle {
+                                        width: 28; height: 16; radius: 8
+                                        color: ShellState.wifiOn ? Theme.textOnAccent : Theme.bgTileHover
+                                        Rectangle {
+                                            width: 12; height: 12; radius: 6
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            x: ShellState.wifiOn ? 14 : 2
+                                            color: Theme.surfaceChalkBright
+                                            Behavior on x { NumberAnimation { duration: Theme.animFast } }
+                                        }
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: {
+                                                ShellState.wifiOn = !ShellState.wifiOn;
+                                                Quickshell.execDetached(["nmcli", "radio", "wifi", ShellState.wifiOn ? "on" : "off"]);
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 22
+                                    radius: 6
+                                    color: ShellState.wifiOn ? Theme.accentSoft : Theme.bgTileAlt
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        anchors.left: parent.left
+                                        anchors.right: parent.right
+                                        anchors.leftMargin: 8
+                                        anchors.rightMargin: 8
+                                        text: ShellState.wifiDetail + "  ›"
+                                        color: ShellState.wifiOn ? Theme.textOnAccent : Theme.textSecondary
+                                        font.family: Theme.fontUI
+                                        font.pixelSize: 10
+                                        elide: Text.ElideRight
+                                        renderType: Text.NativeRendering
+                                    }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: ShellState.openSettings("Network & Bluetooth")
+                                    }
+                                }
+                            }
+                        }
+
+                        // Tile 2: Bluetooth
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 68
+                            radius: Theme.tileRadius
+                            color: ShellState.btOn ? Theme.accent : Theme.bgTile
+                            border.width: 1
+                            border.color: ShellState.btOn ? "transparent" : Theme.borderHairline
+                            Behavior on color { ColorAnimation { duration: Theme.animFast } }
+
+                            ColumnLayout {
+                                anchors.fill: parent
+                                anchors.margins: 10
+                                spacing: 6
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    Text {
+                                        text: "Bluetooth"
+                                        color: ShellState.btOn ? Theme.textOnAccent : Theme.textBone
+                                        font.family: Theme.fontUI
+                                        font.pixelSize: 12
+                                        font.weight: Font.Medium
+                                        renderType: Text.NativeRendering
+                                    }
+                                    Item { Layout.fillWidth: true }
+                                    Rectangle {
+                                        width: 28; height: 16; radius: 8
+                                        color: ShellState.btOn ? Theme.textOnAccent : Theme.bgTileHover
+                                        Rectangle {
+                                            width: 12; height: 12; radius: 6
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            x: ShellState.btOn ? 14 : 2
+                                            color: Theme.surfaceChalkBright
+                                            Behavior on x { NumberAnimation { duration: Theme.animFast } }
+                                        }
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: {
+                                                ShellState.btOn = !ShellState.btOn;
+                                                ShellState.btDetail = ShellState.btOn ? "Powered" : "Not connected";
+                                                Quickshell.execDetached(["bluetoothctl", "power", ShellState.btOn ? "on" : "off"]);
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 22
+                                    radius: 6
+                                    color: ShellState.btOn ? Theme.accentSoft : Theme.bgTileAlt
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        anchors.left: parent.left
+                                        anchors.right: parent.right
+                                        anchors.leftMargin: 8
+                                        anchors.rightMargin: 8
+                                        text: ShellState.btDetail + "  ›"
+                                        color: ShellState.btOn ? Theme.textOnAccent : Theme.textSecondary
+                                        font.family: Theme.fontUI
+                                        font.pixelSize: 10
+                                        elide: Text.ElideRight
+                                        renderType: Text.NativeRendering
+                                    }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: ShellState.openSettings("Network & Bluetooth")
+                                    }
+                                }
+                            }
+                        }
+
+                        // Tile 3: Focus Session
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 68
+                            radius: Theme.tileRadius
+                            color: ShellState.focusRunning ? Theme.accent : Theme.bgTile
+                            border.width: 1
+                            border.color: ShellState.focusRunning ? "transparent" : Theme.borderHairline
+                            Behavior on color { ColorAnimation { duration: Theme.animFast } }
+
+                            ColumnLayout {
+                                anchors.fill: parent
+                                anchors.margins: 10
+                                spacing: 6
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    Text {
+                                        text: "Focus"
+                                        color: ShellState.focusRunning ? Theme.textOnAccent : Theme.textBone
+                                        font.family: Theme.fontUI
+                                        font.pixelSize: 12
+                                        font.weight: Font.Medium
+                                        renderType: Text.NativeRendering
+                                    }
+                                    Item { Layout.fillWidth: true }
+                                    Rectangle {
+                                        width: 28; height: 16; radius: 8
+                                        color: ShellState.focusRunning ? Theme.textOnAccent : Theme.bgTileHover
+                                        Rectangle {
+                                            width: 12; height: 12; radius: 6
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            x: ShellState.focusRunning ? 14 : 2
+                                            color: Theme.surfaceChalkBright
+                                            Behavior on x { NumberAnimation { duration: Theme.animFast } }
+                                        }
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: ShellState.toggleFocus()
+                                        }
+                                    }
+                                }
+
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 22
+                                    radius: 6
+                                    color: ShellState.focusRunning ? Theme.accentSoft : Theme.bgTileAlt
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        anchors.left: parent.left
+                                        anchors.right: parent.right
+                                        anchors.leftMargin: 8
+                                        anchors.rightMargin: 8
+                                        text: (ShellState.focusRunning ? ShellState.focusFormatted : "Off") + "  ›"
+                                        color: ShellState.focusRunning ? Theme.textOnAccent : Theme.textSecondary
+                                        font.family: Theme.fontUI
+                                        font.pixelSize: 10
+                                        elide: Text.ElideRight
+                                        renderType: Text.NativeRendering
+                                    }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: ShellState.toggleWheel()
+                                    }
+                                }
+                            }
+                        }
+
+                        // Tile 4: Power mode
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 68
+                            radius: Theme.tileRadius
+                            color: ShellState.playMode ? Theme.bgTileAlt : Theme.bgTile
+                            border.width: 1
+                            border.color: ShellState.playMode ? Theme.accentCoral : Theme.borderHairline
+
+                            ColumnLayout {
+                                anchors.fill: parent
+                                anchors.margins: 10
+                                spacing: 6
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    Text {
+                                        text: "Power mode"
                                         color: Theme.textBone
                                         font.family: Theme.fontUI
                                         font.pixelSize: 12
                                         font.weight: Font.Medium
                                         renderType: Text.NativeRendering
-                                        Layout.fillWidth: true
-                                        elide: Text.ElideRight
                                     }
+                                    Item { Layout.fillWidth: true }
+                                    SvgIcon {
+                                        name: "bolt"
+                                        size: 13
+                                        color: ShellState.powerMode === "Performance" ? Theme.accentCoral : "#E7DF86"
+                                    }
+                                }
 
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 22
+                                    radius: 6
+                                    color: Theme.bgTileAlt
                                     Text {
-                                        text: modelData.time || ""
-                                        color: Theme.textMuted
-                                        font.family: Theme.fontMono
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        anchors.left: parent.left
+                                        anchors.right: parent.right
+                                        anchors.leftMargin: 8
+                                        anchors.rightMargin: 8
+                                        text: ShellState.powerMode + "  ›"
+                                        color: Theme.textSecondary
+                                        font.family: Theme.fontUI
                                         font.pixelSize: 10
+                                        elide: Text.ElideRight
+                                        renderType: Text.NativeRendering
+                                    }
+                                }
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: ShellState.cyclePowerMode()
+                            }
+                        }
+                    }
+
+                    // Precision Volume Slider (Terracotta track + tick marks + visible thumb)
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 4
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Text {
+                                text: "Volume"
+                                color: Theme.textSecondary
+                                font.family: Theme.fontUI
+                                font.pixelSize: 12
+                                renderType: Text.NativeRendering
+                            }
+                            Item { Layout.fillWidth: true }
+                            Text {
+                                text: root.volPct + "%"
+                                color: Theme.textMuted
+                                font.family: Theme.fontMono
+                                font.pixelSize: 11
+                                renderType: Text.NativeRendering
+                            }
+                        }
+
+                        Item {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 26
+
+                            // Fine vernier tick marks underneath slider
+                            Item {
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.bottom: parent.bottom
+                                anchors.leftMargin: 4
+                                anchors.rightMargin: 4
+                                height: 6
+                                Repeater {
+                                    model: 15
+                                    Rectangle {
+                                        required property int index
+                                        x: Math.round(index * Math.max(0, parent.width - 1) / 14)
+                                        anchors.bottom: parent.bottom
+                                        width: 1
+                                        height: index % 2 === 0 ? 5 : 3
+                                        color: Theme.borderStrong
+                                    }
+                                }
+                            }
+
+                            Rectangle {
+                                id: volTrack
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.top: parent.top
+                                anchors.topMargin: 6
+                                height: 6
+                                radius: 3
+                                color: Theme.bgTileAlt
+
+                                Rectangle {
+                                    width: Math.max(6, parent.width * Math.min(1, root.volPct / 100))
+                                    height: parent.height
+                                    radius: 3
+                                    color: Theme.accentCoral
+                                }
+
+                                // Visible circular slider thumb
+                                Rectangle {
+                                    width: 14
+                                    height: 14
+                                    radius: 7
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    x: Math.max(0, Math.min(parent.width - width, parent.width * Math.min(1, root.volPct / 100) - width / 2))
+                                    color: Theme.surfaceChalkBright
+                                    border.width: 2
+                                    border.color: Theme.bgPanel
+                                }
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                function applyVol(mx) {
+                                    if (root.sinkAudio) {
+                                        root.sinkAudio.volume = Math.max(0, Math.min(1, mx / width));
+                                    }
+                                }
+                                onPressed: mouse => applyVol(mouse.x)
+                                onPositionChanged: mouse => { if (pressed) applyVol(mouse.x); }
+                            }
+                        }
+                    }
+
+                    // Precision Brightness Slider (Pistachio track + tick marks + visible thumb)
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 4
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Text {
+                                text: "Brightness"
+                                color: Theme.textSecondary
+                                font.family: Theme.fontUI
+                                font.pixelSize: 12
+                                renderType: Text.NativeRendering
+                            }
+                            Item { Layout.fillWidth: true }
+                            Text {
+                                text: ShellState.brightnessVal + "%"
+                                color: Theme.textMuted
+                                font.family: Theme.fontMono
+                                font.pixelSize: 11
+                                renderType: Text.NativeRendering
+                            }
+                        }
+
+                        Item {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 26
+
+                            Item {
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.bottom: parent.bottom
+                                anchors.leftMargin: 4
+                                anchors.rightMargin: 4
+                                height: 6
+                                Repeater {
+                                    model: 15
+                                    Rectangle {
+                                        required property int index
+                                        x: Math.round(index * Math.max(0, parent.width - 1) / 14)
+                                        anchors.bottom: parent.bottom
+                                        width: 1
+                                        height: index % 2 === 0 ? 5 : 3
+                                        color: Theme.borderStrong
+                                    }
+                                }
+                            }
+
+                            Rectangle {
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.top: parent.top
+                                anchors.topMargin: 6
+                                height: 6
+                                radius: 3
+                                color: Theme.bgTileAlt
+
+                                Rectangle {
+                                    width: Math.max(6, parent.width * (ShellState.brightnessVal / 100))
+                                    height: parent.height
+                                    radius: 3
+                                    color: Theme.accent
+                                }
+
+                                Rectangle {
+                                    width: 14
+                                    height: 14
+                                    radius: 7
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    x: Math.max(0, Math.min(parent.width - width, parent.width * (ShellState.brightnessVal / 100) - width / 2))
+                                    color: Theme.surfaceChalkBright
+                                    border.width: 2
+                                    border.color: Theme.bgPanel
+                                }
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onPressed: mouse => ShellState.setBrightness((mouse.x / width) * 100)
+                                onPositionChanged: mouse => { if (pressed) ShellState.setBrightness((mouse.x / width) * 100); }
+                            }
+                        }
+                    }
+
+                    // Compact Chalk Media Card
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 68
+                        radius: Theme.tileRadius
+                        color: Theme.surfaceChalk
+                        border.width: 1
+                        border.color: Theme.borderHairline
+
+                        ColumnLayout {
+                            anchors.fill: parent
+                            anchors.margins: 10
+                            spacing: 6
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 10
+
+                                Rectangle {
+                                    Layout.preferredWidth: 32
+                                    Layout.preferredHeight: 32
+                                    radius: 7
+                                    clip: true
+                                    color: "#1B3028"
+                                    Image {
+                                        anchors.fill: parent
+                                        source: ShellState.mediaArtSource
+                                        fillMode: Image.PreserveAspectCrop
+                                        smooth: true
+                                    }
+                                }
+
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 1
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: ShellState.mediaTitle
+                                        color: Theme.textOnChalk
+                                        font.family: Theme.fontUI
+                                        font.pixelSize: 12
+                                        font.weight: Font.DemiBold
+                                        elide: Text.ElideRight
+                                        renderType: Text.NativeRendering
+                                    }
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: ShellState.mediaArtist + " · " + ShellState.mediaSubLabel
+                                        color: Theme.textMutedOnChalk
+                                        font.family: Theme.fontUI
+                                        font.pixelSize: 10
+                                        elide: Text.ElideRight
                                         renderType: Text.NativeRendering
                                     }
                                 }
 
+                                Rectangle {
+                                    Layout.preferredWidth: 28
+                                    Layout.preferredHeight: 28
+                                    radius: 14
+                                    color: mPlayMouse.containsMouse ? Theme.accentSoft : Theme.accent
+                                    SvgIcon {
+                                        anchors.centerIn: parent
+                                        name: ShellState.mediaPlaying ? "pause" : "play"
+                                        size: 12
+                                        color: Theme.textOnAccent
+                                    }
+                                    MouseArea {
+                                        id: mPlayMouse
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: ShellState.mediaToggle()
+                                    }
+                                }
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 8
                                 Text {
-                                    Layout.fillWidth: true
-                                    text: modelData.body || ""
-                                    color: Theme.textMuted
-                                    font.family: Theme.fontUI
-                                    font.pixelSize: 11
+                                    text: ShellState.formatDuration(ShellState.mediaElapsedSec)
+                                    color: Theme.textMutedOnChalk
+                                    font.family: Theme.fontMono
+                                    font.pixelSize: 9
                                     renderType: Text.NativeRendering
-                                    elide: Text.ElideRight
+                                }
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 2.5
+                                    radius: 1.25
+                                    color: "#301D3029"
+                                    Rectangle {
+                                        width: parent.width * ShellState.mediaProgress
+                                        height: parent.height
+                                        radius: 1.25
+                                        color: Theme.textOnChalk
+                                    }
+                                }
+                                Text {
+                                    text: ShellState.formatDuration(ShellState.mediaLengthSec)
+                                    color: Theme.textMutedOnChalk
+                                    font.family: Theme.fontMono
+                                    font.pixelSize: 9
+                                    renderType: Text.NativeRendering
+                                }
+                            }
+                        }
+                    }
+
+                    // Bottom Bar: Night light + Sound output
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Rectangle {
+                            height: 26
+                            width: nlTxt.implicitWidth + 18
+                            radius: 8
+                            color: ShellState.nightLight ? Theme.accentCoralSoft : (nlMouse.containsMouse ? Theme.bgTileHover : Theme.bgTile)
+                            border.width: 1
+                            border.color: ShellState.nightLight ? Theme.accentCoral : Theme.borderHairline
+                            Text {
+                                id: nlTxt
+                                anchors.centerIn: parent
+                                text: "Night light · " + (ShellState.nightLight ? "On" : "Off")
+                                color: ShellState.nightLight ? Theme.accentCoral : Theme.textSecondary
+                                font.family: Theme.fontUI
+                                font.pixelSize: 10
+                                renderType: Text.NativeRendering
+                            }
+                            MouseArea {
+                                id: nlMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: ShellState.toggleNightLight()
+                            }
+                        }
+
+                        Item { Layout.fillWidth: true }
+
+                        Text {
+                            text: "Sound output  ›"
+                            color: outMouse.containsMouse ? Theme.textBone : Theme.textSecondary
+                            font.family: Theme.fontUI
+                            font.pixelSize: 10
+                            renderType: Text.NativeRendering
+                            MouseArea {
+                                id: outMouse
+                                anchors.fill: parent
+                                anchors.margins: -4
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: ShellState.openSettings("Sound")
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Bottom Card: Quick access 06 (matches PDF lower-right block)
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 122
+                radius: Theme.panelRadius
+                color: Theme.bgPanelGlass
+                border.width: 1
+                border.color: Theme.borderHairline
+
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.margins: 14
+                    spacing: 10
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Text {
+                            text: "Quick access"
+                            color: Theme.textBone
+                            font.family: Theme.fontUI
+                            font.pixelSize: 12
+                            font.weight: Font.Medium
+                            renderType: Text.NativeRendering
+                        }
+                        Item { Layout.fillWidth: true }
+                        Text {
+                            text: "06"
+                            color: Theme.textDim
+                            font.family: Theme.fontMono
+                            font.pixelSize: 10
+                            renderType: Text.NativeRendering
+                        }
+                    }
+
+                    GridLayout {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        columns: 3
+                        rowSpacing: 7
+                        columnSpacing: 7
+
+                        Repeater {
+                            model: [
+                                { id: "search",   label: "Search" },
+                                { id: "capture",  label: "Capture" },
+                                { id: "clip",     label: "Clipboard" },
+                                { id: "a11y",     label: "Accessibility" },
+                                { id: "notifs",   label: "Notifications" },
+                                { id: "settings", label: "All settings" }
+                            ]
+
+                            delegate: Rectangle {
+                                id: qaTile
+                                required property var modelData
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                radius: 9
+                                color: qaMouse.containsMouse ? Theme.bgTileHover : Theme.bgTile
+                                border.width: 1
+                                border.color: qaMouse.containsMouse ? Theme.borderStrong : Theme.borderHairline
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: qaTile.modelData.label
+                                    color: Theme.textSecondary
+                                    font.family: Theme.fontUI
+                                    font.pixelSize: 10
+                                    font.weight: Font.Medium
+                                    renderType: Text.NativeRendering
+                                }
+
+                                MouseArea {
+                                    id: qaMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        const id = qaTile.modelData.id;
+                                        if (id === "search") ShellState.toggleLauncher("");
+                                        else if (id === "capture") ShellState.captureScreenshot(false);
+                                        else if (id === "clip") ShellState.toggleLauncher("actions");
+                                        else if (id === "a11y") ShellState.openSettings("Appearance");
+                                        else if (id === "notifs") ShellState.toggleNotifications();
+                                        else if (id === "settings") ShellState.openSettings("Overview");
+                                    }
                                 }
                             }
                         }

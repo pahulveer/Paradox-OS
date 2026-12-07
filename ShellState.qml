@@ -3,43 +3,307 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Services.Mpris
 
 Singleton {
     id: root
 
+    // --- Overlay & Shell Visibility States ---
     property bool playMode: false
-    property bool notificationsMuted: false
     property bool launcherOpen: false
+    property string launcherFilter: "all" // "all" | "apps" | "files" | "actions"
+    property string launcherQuery: ""
     property bool controlOpen: false
+    property bool notificationsOpen: false
+    property bool spacesOpen: false
+    property bool settingsOpen: false
+    property string settingsCategory: "Appearance"
+    property bool sessionOpen: false
+    property string sessionSelection: "" // "" | "restart" | "shutdown"
+    property bool wheelOpen: false
     property bool locked: false
+    property bool widgetsVisible: true
+    property bool calendarExpanded: false
+
+    // --- Persisted Theme & Preference States ---
+    property string themeMode: "moss"        // "moss" | "chalk"
+    property string accentId: "pistachio"    // "pistachio" | "terracotta" | "mist" | "orchid" | "chalk"
+    property string scalePreset: "comfortable" // "compact" | "comfortable" | "spacious"
+    property int cornerRadius: 16            // 8 | 12 | 16 | 24
+    property bool reduceMotion: false
+    property bool doNotDisturb: false
+    property bool notificationsMuted: doNotDisturb || playMode
+    property bool nightLight: false
+    property bool highContrast: false
+    property bool _prefsLoaded: false
+
+    // --- Hardware & System Telemetry ---
+    property real cpuPercent: 12
+    property real _prevCpuTotal: -1
+    property real _prevCpuIdle: -1
+    property string ramUsedGb: "4.2 GB"
+    property string ramTotalGb: "8.0 GB"
+    property int batteryPercent: 82
+    property bool hasBattery: false
+    property string batteryDetail: "82% · AC"
+    property bool wifiOn: true
+    property string wifiDetail: "Connected"
+    property bool btOn: false
+    property string btDetail: "Off"
+    property string powerMode: "Balanced" // "Balanced" | "Performance" | "Power saver"
+    property int brightnessVal: 80
+    property bool hasBacklight: false
+    property string audioSinkLabel: "Built-in Audio"
+
+    // --- Focus Session 50m Timer ---
+    property int focusDurationMins: 50
+    property int focusSecondsLeft: 50 * 60
+    property bool focusRunning: false
+    readonly property string focusFormatted: {
+        const m = Math.floor(focusSecondsLeft / 60);
+        const s = focusSecondsLeft % 60;
+        return (m < 10 ? "0" + m : "" + m) + ":" + (s < 10 ? "0" + s : "" + s);
+    }
+
+    // --- Hyprland Workspaces & Windows Cache ---
+    property var workspaceNames: ({ 1: "Focus", 2: "Build", 3: "Explore", 4: "System" })
+    property var clientsList: []
+    property var recentFiles: []
+    property var clipboardItems: []
+
+    // --- Notifications & Banner Toasts ---
+    property int _notifSeq: 10
     property var recentNotifications: [
         {
-            title: "Paradox OS",
-            body: "Void / Bone workspace ready.",
-            time: Qt.formatDateTime(new Date(), "HH:mm")
+            id: 1,
+            source: "System",
+            title: "System is up to date",
+            body: "Your workspace is ready for what's next.",
+            time: "Now",
+            actionLabel: "",
+            actionTarget: ""
+        },
+        {
+            id: 2,
+            source: "Files",
+            title: "Transfer complete",
+            body: "paradox-wallpapers · ~/Pictures",
+            time: "8 min",
+            actionLabel: "Open folder",
+            actionTarget: "pictures"
+        },
+        {
+            id: 3,
+            source: "Focus",
+            title: "Focus session ready",
+            body: "50 minutes of uninterrupted flow.",
+            time: "21 min",
+            actionLabel: "",
+            actionTarget: ""
         }
     ]
+    property var activeToast: null
+
+    // --- MPRIS Media + Calm Fallback ---
+    property bool demoMediaPlaying: true
+    property int demoMediaElapsed: 102 // 01:42
+    readonly property int demoMediaLength: 489 // 08:09
+
+    readonly property var mprisPlayer: {
+        if (!Mpris.players || !Mpris.players.values) return null;
+        const vals = Mpris.players.values;
+        for (let i = 0; i < vals.length; i++) {
+            if (vals[i] && vals[i].playbackState === MprisPlaybackState.Playing) return vals[i];
+        }
+        return vals.length > 0 ? vals[0] : null;
+    }
+
+    readonly property bool hasRealMedia: mprisPlayer !== null && (mprisPlayer.trackTitle || "").length > 0
+    readonly property bool mediaPlaying: hasRealMedia ? (mprisPlayer.playbackState === MprisPlaybackState.Playing) : demoMediaPlaying
+    readonly property string mediaTitle: hasRealMedia ? (mprisPlayer.trackTitle || "Unknown track") : "Weightless"
+    readonly property string mediaArtist: hasRealMedia ? (mprisPlayer.trackArtist || mprisPlayer.identity || "Media") : "Marconi Union"
+    readonly property string mediaSubLabel: hasRealMedia ? (mprisPlayer.identity || "Playing") : (demoMediaPlaying ? "Ambient" : "Paused")
+    readonly property int mediaElapsedSec: hasRealMedia ? Math.floor(mprisPlayer.position || 0) : demoMediaElapsed
+    readonly property int mediaLengthSec: hasRealMedia ? Math.max(1, Math.floor(mprisPlayer.length || 0)) : demoMediaLength
+    readonly property real mediaProgress: mediaLengthSec > 0 ? Math.max(0, Math.min(1, mediaElapsedSec / mediaLengthSec)) : 0
+    readonly property string mediaArtSource: (hasRealMedia && mprisPlayer.trackArtUrl) ? mprisPlayer.trackArtUrl : Qt.resolvedUrl("assets/album_sculpture.png")
+
+    function formatDuration(sec) {
+        const sTotal = Math.max(0, Math.floor(sec));
+        const m = Math.floor(sTotal / 60);
+        const s = sTotal % 60;
+        return (m < 10 ? "0" + m : "" + m) + ":" + (s < 10 ? "0" + s : "" + s);
+    }
+
+    function mediaToggle() {
+        if (hasRealMedia && mprisPlayer.canTogglePlaying) {
+            mprisPlayer.togglePlaying();
+        } else {
+            demoMediaPlaying = !demoMediaPlaying;
+        }
+    }
+
+    function mediaNext() {
+        if (hasRealMedia && mprisPlayer.canGoNext) {
+            mprisPlayer.next();
+        } else {
+            demoMediaElapsed = 0;
+        }
+    }
+
+    function mediaPrev() {
+        if (hasRealMedia && mprisPlayer.canGoPrevious) {
+            mprisPlayer.previous();
+        } else {
+            demoMediaElapsed = Math.max(0, demoMediaElapsed - 15);
+        }
+    }
+
+    // --- Focus Timer Logic ---
+    function toggleFocus() {
+        if (focusRunning) {
+            focusRunning = false;
+        } else {
+            if (focusSecondsLeft <= 0) {
+                focusSecondsLeft = focusDurationMins * 60;
+            }
+            focusRunning = true;
+            pushNotification("Focus", "Focus session started", focusDurationMins + " minutes of uninterrupted flow.");
+        }
+    }
+
+    function resetFocus() {
+        focusRunning = false;
+        focusSecondsLeft = focusDurationMins * 60;
+    }
+
+    function setFocusMinutes(mins) {
+        const clamped = Math.max(5, Math.min(120, mins));
+        focusDurationMins = clamped;
+        if (!focusRunning) {
+            focusSecondsLeft = clamped * 60;
+        }
+    }
+
+    // --- Focus & Overlay Mutual Exclusion ---
+    function closeAll(except) {
+        if (except !== "launcher") launcherOpen = false;
+        if (except !== "control") controlOpen = false;
+        if (except !== "notifications") notificationsOpen = false;
+        if (except !== "spaces") spacesOpen = false;
+        if (except !== "settings") settingsOpen = false;
+        if (except !== "session") {
+            sessionOpen = false;
+            sessionSelection = "";
+        }
+        if (except !== "wheel") wheelOpen = false;
+    }
+
+    function toggleLauncher(filter) {
+        if (locked) return;
+        const f = filter || "all";
+        if (launcherOpen && launcherFilter === f && !filter) {
+            launcherOpen = false;
+            return;
+        }
+        launcherFilter = f;
+        closeAll("launcher");
+        launcherOpen = !launcherOpen || (filter && filter !== "");
+        refreshFiles();
+    }
+
+    function closeLauncher() {
+        launcherOpen = false;
+    }
+
+    function toggleControl() {
+        if (locked) return;
+        const next = !controlOpen;
+        closeAll(next ? "control" : "");
+        controlOpen = next;
+        if (next) refreshTelemetry();
+    }
+
+    function closeControl() {
+        controlOpen = false;
+    }
+
+    function toggleNotifications() {
+        if (locked) return;
+        const next = !notificationsOpen;
+        closeAll(next ? "notifications" : "");
+        notificationsOpen = next;
+    }
+
+    function closeNotifications() {
+        notificationsOpen = false;
+    }
+
+    function toggleSpaces() {
+        if (locked) return;
+        const next = !spacesOpen;
+        closeAll(next ? "spaces" : "");
+        if (next) refreshHyprland();
+        spacesOpen = next;
+    }
+
+    function closeSpaces() {
+        spacesOpen = false;
+    }
+
+    function openSettings(category) {
+        if (locked) return;
+        if (category && category.length > 0) settingsCategory = category;
+        closeAll("settings");
+        settingsOpen = true;
+    }
+
+    function toggleSettings(category) {
+        if (locked) return;
+        if (settingsOpen && (!category || settingsCategory === category)) {
+            settingsOpen = false;
+        } else {
+            openSettings(category || settingsCategory);
+        }
+    }
+
+    function closeSettings() {
+        settingsOpen = false;
+    }
+
+    function toggleSession() {
+        const next = !sessionOpen;
+        closeAll(next ? "session" : "");
+        sessionSelection = "";
+        sessionOpen = next;
+    }
+
+    function closeSession() {
+        sessionOpen = false;
+        sessionSelection = "";
+    }
+
+    function toggleWheel() {
+        if (locked) return;
+        const next = !wheelOpen;
+        closeAll(next ? "wheel" : "");
+        wheelOpen = next;
+    }
+
+    function closeWheel() {
+        wheelOpen = false;
+    }
 
     function togglePlayMode() {
-        const next = !root.playMode;
-        root.playMode = next;
-        root.notificationsMuted = next;
-
+        const next = !playMode;
+        playMode = next;
         if (next) {
-            root.launcherOpen = false;
-            root.controlOpen = false;
+            closeAll("");
             Quickshell.execDetached([
                 "hyprctl", "eval",
                 "hl.config({ decoration = { blur = { enabled = false } }, animations = { enabled = false } })"
             ]);
-            const entry = {
-                title: "Play mode",
-                body: "Notifications muted until you switch back.",
-                time: Qt.formatDateTime(new Date(), "HH:mm")
-            };
-            const updated = [entry].concat(root.recentNotifications || []);
-            if (updated.length > 5) updated.length = 5;
-            root.recentNotifications = updated;
+            pushNotification("Play Mode", "Calm surface paused", "Notifications muted while Play Mode is active.");
         } else {
             Quickshell.execDetached([
                 "hyprctl", "eval",
@@ -48,52 +312,367 @@ Singleton {
         }
     }
 
-    function toggleLauncher() {
-        if (root.locked) return;
-        root.controlOpen = false;
-        root.launcherOpen = !root.launcherOpen;
-    }
-
-    function closeLauncher() {
-        root.launcherOpen = false;
-    }
-
-    function toggleControl() {
-        if (root.locked) return;
-        root.launcherOpen = false;
-        root.controlOpen = !root.controlOpen;
-    }
-
-    function closeControl() {
-        root.controlOpen = false;
-    }
-
     function lock() {
-        root.launcherOpen = false;
-        root.controlOpen = false;
-        root.locked = true;
+        closeAll("");
+        locked = true;
     }
 
     function unlock() {
-        root.locked = false;
+        locked = false;
+    }
+
+    // --- Notifications Helpers ---
+    function pushNotification(source, title, body, actionLabel, actionTarget, liveNotifObj) {
+        _notifSeq += 1;
+        const entry = {
+            id: _notifSeq,
+            source: source || "System",
+            title: title || "Notification",
+            body: body || "",
+            time: "Now",
+            actionLabel: actionLabel || "",
+            actionTarget: actionTarget || "",
+            nativeObj: liveNotifObj || null
+        };
+        const list = [entry].concat(recentNotifications || []);
+        if (list.length > 18) list.length = 18;
+        recentNotifications = list;
+
+        if (!doNotDisturb && !playMode && !notificationsOpen && !locked) {
+            activeToast = entry;
+            toastClearTimer.restart();
+        }
+    }
+
+    function dismissNotification(id) {
+        const list = (recentNotifications || []).filter(n => n.id !== id);
+        recentNotifications = list;
+        if (activeToast && activeToast.id === id) {
+            activeToast = null;
+        }
+    }
+
+    function clearAllNotifications() {
+        recentNotifications = [];
+        activeToast = null;
+    }
+
+    function triggerNotificationAction(entry) {
+        if (!entry) return;
+        if (entry.actionTarget === "pictures") {
+            Quickshell.execDetached(["sh", "-c", "xdg-open ~/Pictures 2>/dev/null || foot -D ~/Pictures &"]);
+        } else if (entry.actionTarget === "settings") {
+            openSettings("Overview");
+        } else if (entry.actionTarget === "spaces") {
+            toggleSpaces();
+        }
+        closeNotifications();
+    }
+
+    // --- System Actions (Capture, Night Light, Brightness, Power Mode) ---
+    function toggleNightLight() {
+        nightLight = !nightLight;
+        if (nightLight) {
+            Quickshell.execDetached(["sh", "-c", "pkill wlsunset 2>/dev/null; wlsunset -t 4200 -T 4201 -S 23:58 -s 23:59 >/dev/null 2>&1 &"]);
+        } else {
+            Quickshell.execDetached(["sh", "-c", "pkill wlsunset 2>/dev/null || true"]);
+        }
+        savePreferences();
+    }
+
+    function setBrightness(val) {
+        const clamped = Math.round(Math.max(10, Math.min(100, val)));
+        brightnessVal = clamped;
+        if (hasBacklight) {
+            Quickshell.execDetached(["brightnessctl", "-c", "backlight", "set", clamped + "%"]);
+        }
+        savePreferences();
+    }
+
+    function cyclePowerMode() {
+        const modes = ["Balanced", "Performance", "Power saver"];
+        const idx = modes.indexOf(powerMode);
+        powerMode = modes[(idx + 1) % modes.length];
+        if (powerMode === "Performance") {
+            Quickshell.execDetached(["sh", "-c", "powerprofilesctl set performance 2>/dev/null || true"]);
+        } else if (powerMode === "Power saver") {
+            Quickshell.execDetached(["sh", "-c", "powerprofilesctl set power-saver 2>/dev/null || true"]);
+        } else {
+            Quickshell.execDetached(["sh", "-c", "powerprofilesctl set balanced 2>/dev/null || true"]);
+        }
+    }
+
+    function captureScreenshot(fullScreen) {
+        closeAll("");
+        const cmd = fullScreen
+            ? "mkdir -p ~/Pictures && f=~/Pictures/paradox-$(date +%Y%m%d-%H%M%S).png && sleep 0.25 && grim \"$f\" && wl-copy < \"$f\" && echo \"$f\""
+            : "mkdir -p ~/Pictures && f=~/Pictures/paradox-$(date +%Y%m%d-%H%M%S).png && geom=$(slurp 2>/dev/null) && [ -n \"$geom\" ] && grim -g \"$geom\" \"$f\" && wl-copy < \"$f\" && echo \"$f\"";
+        captureProc.command = ["sh", "-c", cmd];
+        captureProc.running = true;
+    }
+
+    // --- Preferences Persistence ---
+    function applyHyprRounding() {
+        Quickshell.execDetached(["hyprctl", "eval", "hl.config({ decoration = { rounding = " + cornerRadius + " } })"]);
+    }
+
+    function savePreferences() {
+        if (!_prefsLoaded) return;
+        const payload = JSON.stringify({
+            themeMode: themeMode,
+            accentId: accentId,
+            scalePreset: scalePreset,
+            cornerRadius: cornerRadius,
+            reduceMotion: reduceMotion,
+            doNotDisturb: doNotDisturb,
+            nightLight: nightLight,
+            brightnessVal: brightnessVal,
+            focusDurationMins: focusDurationMins
+        }, null, 2);
+        Quickshell.execDetached([
+            "sh", "-c",
+            "mkdir -p ~/.config/quickshell && cat > ~/.config/quickshell/state.json <<'PARADOX_EOF'\n" + payload + "\nPARADOX_EOF"
+        ]);
+    }
+
+    onThemeModeChanged: savePreferences()
+    onAccentIdChanged: savePreferences()
+    onScalePresetChanged: savePreferences()
+    onCornerRadiusChanged: {
+        savePreferences();
+        if (_prefsLoaded) applyHyprRounding();
+    }
+    onReduceMotionChanged: savePreferences()
+    onDoNotDisturbChanged: savePreferences()
+
+    Component.onCompleted: {
+        loadPrefsProc.running = true;
+        refreshTelemetry();
+        refreshHyprland();
+        refreshFiles();
+    }
+
+    // --- Timers & Background Collectors ---
+    Timer {
+        id: toastClearTimer
+        interval: 4200
+        onTriggered: root.activeToast = null
+    }
+
+    Timer {
+        interval: 1000
+        running: root.focusRunning || (!root.hasRealMedia && root.demoMediaPlaying)
+        repeat: true
+        onTriggered: {
+            if (root.focusRunning) {
+                if (root.focusSecondsLeft > 0) {
+                    root.focusSecondsLeft -= 1;
+                }
+                if (root.focusSecondsLeft <= 0) {
+                    root.focusRunning = false;
+                    root.pushNotification("Focus", "Focus session finished", root.focusDurationMins + " minutes of uninterrupted flow.");
+                }
+            }
+            if (!root.hasRealMedia && root.demoMediaPlaying) {
+                root.demoMediaElapsed = (root.demoMediaElapsed + 1) % root.demoMediaLength;
+            }
+        }
+    }
+
+    Timer {
+        interval: 3000
+        running: true
+        repeat: true
+        onTriggered: root.refreshTelemetry()
+    }
+
+    Timer {
+        interval: 1800
+        running: root.spacesOpen || root.wheelOpen
+        repeat: true
+        onTriggered: root.refreshHyprland()
+    }
+
+    function refreshTelemetry() {
+        if (!telemetryProc.running) telemetryProc.running = true;
+    }
+
+    function refreshHyprland() {
+        if (!hyprProc.running) hyprProc.running = true;
+    }
+
+    function refreshFiles() {
+        if (!filesProc.running) filesProc.running = true;
+    }
+
+    Process {
+        id: loadPrefsProc
+        command: ["sh", "-c", "cat ~/.config/quickshell/state.json 2>/dev/null || echo '{}'"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const obj = JSON.parse(this.text.trim() || "{}");
+                    if (obj.themeMode === "moss" || obj.themeMode === "chalk") root.themeMode = obj.themeMode;
+                    if (obj.accentId) root.accentId = obj.accentId;
+                    if (obj.scalePreset) root.scalePreset = obj.scalePreset;
+                    if (typeof obj.cornerRadius === "number") root.cornerRadius = obj.cornerRadius;
+                    if (typeof obj.reduceMotion === "boolean") root.reduceMotion = obj.reduceMotion;
+                    if (typeof obj.doNotDisturb === "boolean") root.doNotDisturb = obj.doNotDisturb;
+                    if (typeof obj.brightnessVal === "number") root.brightnessVal = obj.brightnessVal;
+                    if (typeof obj.focusDurationMins === "number") {
+                        root.focusDurationMins = obj.focusDurationMins;
+                        root.focusSecondsLeft = obj.focusDurationMins * 60;
+                    }
+                } catch (e) {}
+                root._prefsLoaded = true;
+            }
+        }
+    }
+
+    Process {
+        id: telemetryProc
+        command: [
+            "sh", "-c",
+            "awk '/^cpu / {print \"CPU=\" $2+$3+$4+$5+$6+$7+$8, $5+$6; exit}' /proc/stat; " +
+            "awk '/MemTotal:/ {t=$2} /MemAvailable:/ {a=$2} END {if (t>0) printf \"RAM=%.1f/%.1f\\n\", (t-a)/1048576, t/1048576; else print \"RAM=4.2/8.0\"}' /proc/meminfo; " +
+            "if ls /sys/class/power_supply/BAT*/capacity >/dev/null 2>&1; then " +
+            "  b=$(cat /sys/class/power_supply/BAT*/capacity | head -n 1); " +
+            "  st=$(cat /sys/class/power_supply/BAT*/status 2>/dev/null | head -n 1); " +
+            "  echo \"BAT=1|$b|$st\"; " +
+            "else " +
+            "  awk '/MemTotal:/ {t=$2} /MemAvailable:/ {a=$2} END {printf \"BAT=0|%d|AC\\n\", (t>0)?(100-(t-a)*100/t):82}' /proc/meminfo; " +
+            "fi; " +
+            "w=$(nmcli radio wifi 2>/dev/null || echo disabled); " +
+            "wn=$(nmcli -t -f NAME,TYPE connection show --active 2>/dev/null | head -n 1 | cut -d: -f1); " +
+            "echo \"WIFI=$w|$wn\"; " +
+            "bt=$(timeout 1 bluetoothctl show 2>/dev/null | grep -q 'Powered: yes' && echo on || echo off); " +
+            "echo \"BT=$bt\"; " +
+            "bl=$(brightnessctl -c backlight -m 2>/dev/null | head -n 1 | cut -d, -f4 | tr -d '%'); " +
+            "echo \"BL=$bl\""
+        ]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const lines = this.text.trim().split("\n");
+                for (let i = 0; i < lines.length; i++) {
+                    const line = lines[i].trim();
+                    if (line.startsWith("CPU=")) {
+                        const pts = line.substring(4).split(/\s+/);
+                        if (pts.length >= 2) {
+                            const total = Number(pts[0]);
+                            const idle = Number(pts[1]);
+                            if (root._prevCpuTotal >= 0 && total > root._prevCpuTotal) {
+                                const dt = total - root._prevCpuTotal;
+                                const di = idle - root._prevCpuIdle;
+                                root.cpuPercent = Math.max(1, Math.min(100, Math.round(((dt - di) / dt) * 100)));
+                            }
+                            root._prevCpuTotal = total;
+                            root._prevCpuIdle = idle;
+                        }
+                    } else if (line.startsWith("RAM=")) {
+                        const r = line.substring(4).split("/");
+                        if (r.length === 2) {
+                            root.ramUsedGb = r[0] + " GB";
+                            root.ramTotalGb = r[1] + " GB";
+                        }
+                    } else if (line.startsWith("BAT=")) {
+                        const bp = line.substring(4).split("|");
+                        if (bp.length >= 3) {
+                            root.hasBattery = bp[0] === "1";
+                            const pct = parseInt(bp[1], 10);
+                            if (!isNaN(pct)) root.batteryPercent = Math.max(0, Math.min(100, pct));
+                            root.batteryDetail = root.hasBattery
+                                ? (root.batteryPercent + "% · " + (bp[2] || "Battery"))
+                                : (root.batteryPercent + "% · AC");
+                        }
+                    } else if (line.startsWith("WIFI=")) {
+                        const wp = line.substring(5).split("|");
+                        const enabled = wp[0] === "enabled";
+                        const activeName = (wp[1] || "").trim();
+                        root.wifiOn = enabled || activeName.length > 0;
+                        root.wifiDetail = activeName.length > 0 ? activeName : (enabled ? "Ready" : "Off");
+                    } else if (line.startsWith("BT=")) {
+                        const on = line.substring(3).trim() === "on";
+                        root.btOn = on;
+                        root.btDetail = on ? "Powered" : "Not connected";
+                    } else if (line.startsWith("BL=")) {
+                        const blVal = parseInt(line.substring(3).trim(), 10);
+                        if (!isNaN(blVal)) {
+                            root.hasBacklight = true;
+                            root.brightnessVal = Math.max(5, Math.min(100, blVal));
+                        } else {
+                            root.hasBacklight = false;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Process {
+        id: hyprProc
+        command: ["sh", "-c", "hyprctl clients -j 2>/dev/null || echo '[]'"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const arr = JSON.parse(this.text.trim() || "[]");
+                    root.clientsList = Array.isArray(arr) ? arr : [];
+                } catch (e) {
+                    root.clientsList = [];
+                }
+            }
+        }
+    }
+
+    Process {
+        id: filesProc
+        command: [
+            "sh", "-c",
+            "find ~/Documents ~/Downloads ~/.config/quickshell -maxdepth 2 -type f 2>/dev/null | head -n 18"
+        ]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const lines = this.text.trim().split("\n").filter(s => s.trim().length > 0);
+                root.recentFiles = lines;
+            }
+        }
+    }
+
+    Process {
+        id: captureProc
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const p = this.text.trim();
+                if (p.length > 0) {
+                    const base = p.split("/").pop();
+                    root.pushNotification("Capture", "Screenshot saved", base + " · Copied to clipboard", "Open folder", "pictures");
+                }
+            }
+        }
     }
 
     IpcHandler {
         target: "paradox"
-        function togglePlayMode(): void {
-            root.togglePlayMode();
-        }
-        function toggleLauncher(): void {
-            root.toggleLauncher();
-        }
-        function toggleControl(): void {
-            root.toggleControl();
-        }
-        function lock(): void {
-            root.lock();
-        }
-        function unlock(): void {
-            root.unlock();
-        }
+        function togglePlayMode(): void { root.togglePlayMode(); }
+        function setPlayMode(v: bool): void { if (root.playMode !== v) root.togglePlayMode(); }
+        function toggleFocus(): void { root.toggleFocus(); }
+        function resetFocus(): void { root.resetFocus(); }
+        function setTheme(m: string): void { if (m === "moss" || m === "chalk") root.themeMode = m; }
+        function setAccent(a: string): void { root.accentId = a; }
+        function setCalendar(v: bool): void { root.calendarExpanded = v; }
+        function setNightLight(v: bool): void { if (root.nightLight !== v) root.toggleNightLight(); }
+        function setBrightness(v: int): void { root.setBrightness(v); }
+        function setPowerMode(m: string): void { root.powerMode = m; }
+        function notify(src: string, title: string, body: string): void { root.pushNotification(src, title, body, "", "", null); }
+        function toggleLauncher(): void { root.toggleLauncher(""); }
+        function toggleControl(): void { root.toggleControl(); }
+        function toggleSpaces(): void { root.toggleSpaces(); }
+        function toggleNotifications(): void { root.toggleNotifications(); }
+        function toggleSettings(): void { root.toggleSettings(""); }
+        function toggleSession(): void { root.toggleSession(); }
+        function toggleWheel(): void { root.toggleWheel(); }
+        function captureRegion(): void { root.captureScreenshot(false); }
+        function captureScreen(): void { root.captureScreenshot(true); }
+        function lock(): void { root.lock(); }
+        function unlock(): void { root.unlock(); }
     }
 }

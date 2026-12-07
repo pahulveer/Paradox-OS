@@ -8,16 +8,10 @@ import Quickshell.Widgets
 PanelWindow {
     id: root
 
-    anchors {
-        top: true
-        bottom: true
-        left: true
-        right: true
-    }
-
+    anchors { top: true; bottom: true; left: true; right: true }
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
-    visible: ShellState.launcherOpen
+    visible: ShellState.launcherOpen || modalAnim.running
 
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "paradox:launcher"
@@ -25,74 +19,161 @@ PanelWindow {
 
     IpcHandler {
         target: "launcher"
-        function toggle(): void {
-            ShellState.toggleLauncher();
+        function toggle(): void { ShellState.toggleLauncher(""); }
+        function close(): void { ShellState.closeLauncher(); }
+        function setTab(t: string): void { root.activeTab = t; root.selectedIndex = 0; }
+        function setQuery(q: string): void { searchInput.text = q; root.selectedIndex = 0; }
+        function move(delta: int): void { root.moveSelection(delta); }
+    }
+
+    property int selectedIndex: 0
+    property string activeTab: ShellState.launcherFilter || "all" // "all" | "apps" | "files" | "actions"
+
+    readonly property var builtinActions: [
+        { kind: "action", icon: "spaces",       title: "Your spaces overview",    subtitle: "Super + W · Switch and move windows", act1: "Open spaces",     act2: "Workspaces prefs", run: () => ShellState.toggleSpaces(), alt: () => ShellState.openSettings("Workspaces") },
+        { kind: "action", icon: "crown",        title: "Side command crown",      subtitle: "Alt + E · Quick spaces, timer, capture", act1: "Open crown",    act2: "Control center",   run: () => ShellState.toggleWheel(), alt: () => ShellState.toggleControl() },
+        { kind: "action", icon: "moon",         title: ShellState.focusRunning ? "Pause focus session" : "Start focus session", subtitle: ShellState.focusDurationMins + " minutes · Deep work timer", act1: ShellState.focusRunning ? "Pause timer" : "Start timer", act2: "Reset timer", run: () => ShellState.toggleFocus(), alt: () => ShellState.resetFocus() },
+        { kind: "action", icon: "capture",      title: "Capture region screenshot", subtitle: "Select area · Copies to clipboard", act1: "Capture area",    act2: "Capture screen",   run: () => ShellState.captureScreenshot(false), alt: () => ShellState.captureScreenshot(true) },
+        { kind: "action", icon: "sliders",      title: "Appearance & settings",   subtitle: "Moss / Chalk theme, accents, scale",  act1: "Open settings",   act2: "Toggle Moss/Chalk", run: () => ShellState.openSettings("Appearance"), alt: () => { ShellState.themeMode = (ShellState.themeMode === "moss" ? "chalk" : "moss"); } },
+        { kind: "action", icon: "bell",         title: "Notifications & calendar", subtitle: "Recent activity and Do not disturb", act1: "Open drawer",     act2: "Toggle DND",       run: () => ShellState.toggleNotifications(), alt: () => { ShellState.doNotDisturb = !ShellState.doNotDisturb; } },
+        { kind: "action", icon: "lock",         title: "Lock workspace",          subtitle: "Super + L · Require password",         act1: "Lock now",        act2: "Session menu",     run: () => ShellState.lock(), alt: () => ShellState.toggleSession() },
+        { kind: "action", icon: "terminal",     title: "Terminal (Foot)",         subtitle: "Open a new terminal window",           act1: "New window",      act2: "Shortcuts",        run: () => { Quickshell.execDetached(["foot"]); ShellState.closeLauncher(); }, alt: () => ShellState.openSettings("Keyboard & mouse") }
+    ]
+
+    readonly property var results: {
+        const q = searchInput.text.trim().toLowerCase();
+        const tab = root.activeTab;
+        const out = [];
+
+        // 1. Desktop Applications
+        if (tab === "all" || tab === "apps") {
+            const apps = DesktopEntries.applications.values;
+            for (let i = 0; i < apps.length; i++) {
+                const app = apps[i];
+                if (!app || app.noDisplay) continue;
+                const nm = app.name || "";
+                const gn = app.genericName || "";
+                const cm = app.comment || "";
+                if (q.length === 0 || nm.toLowerCase().includes(q) || gn.toLowerCase().includes(q) || cm.toLowerCase().includes(q)) {
+                    out.push({
+                        kind: "app",
+                        title: nm,
+                        subtitle: (gn.length > 0 ? gn + " · " : "") + (cm.length > 0 ? cm : "Application"),
+                        categoryLabel: "Application",
+                        icon: nm.toLowerCase().includes("foot") || nm.toLowerCase().includes("term") ? "terminal" : "paradox-grid",
+                        desktopIcon: app.icon || "",
+                        entry: app,
+                        act1: "New window",
+                        act2: "Preferences"
+                    });
+                }
+            }
         }
-        function close(): void {
+
+        // 2. Quick Actions
+        if (tab === "all" || tab === "actions") {
+            for (let i = 0; i < builtinActions.length; i++) {
+                const act = builtinActions[i];
+                if (q.length === 0 || act.title.toLowerCase().includes(q) || act.subtitle.toLowerCase().includes(q)) {
+                    out.push({
+                        kind: "action",
+                        title: act.title,
+                        subtitle: act.subtitle,
+                        categoryLabel: "Action",
+                        icon: act.icon,
+                        desktopIcon: "",
+                        actionObj: act,
+                        act1: act.act1,
+                        act2: act.act2
+                    });
+                }
+            }
+        }
+
+        // 3. Recent Files
+        if (tab === "all" || tab === "files") {
+            const files = ShellState.recentFiles || [];
+            for (let i = 0; i < files.length; i++) {
+                const full = files[i];
+                const base = full.split("/").pop();
+                const parentDir = full.split("/").slice(-2, -1)[0] || "Home";
+                if (q.length === 0 || base.toLowerCase().includes(q) || full.toLowerCase().includes(q)) {
+                    out.push({
+                        kind: "file",
+                        title: base,
+                        subtitle: parentDir + " / " + base,
+                        categoryLabel: "File",
+                        icon: "folder",
+                        desktopIcon: "",
+                        filePath: full,
+                        act1: "Open file",
+                        act2: "Open folder"
+                    });
+                }
+            }
+        }
+
+        return out;
+    }
+
+    readonly property var selectedItem: (selectedIndex >= 0 && selectedIndex < results.length) ? results[selectedIndex] : null
+
+    function executePrimary(item) {
+        if (!item) return;
+        if (item.kind === "app" && item.entry) {
+            if (item.entry.runInTerminal) Quickshell.execDetached(["foot", "-e", ...item.entry.command]);
+            else item.entry.execute();
+            ShellState.closeLauncher();
+        } else if (item.kind === "action" && item.actionObj) {
+            item.actionObj.run();
+            if (item.actionObj.icon !== "capture") ShellState.closeLauncher();
+        } else if (item.kind === "file" && item.filePath) {
+            Quickshell.execDetached(["sh", "-c", "xdg-open \"" + item.filePath.replace(/"/g, '\\"') + "\" 2>/dev/null || foot -e less \"" + item.filePath.replace(/"/g, '\\"') + "\""]);
             ShellState.closeLauncher();
         }
     }
 
-    property int selectedIndex: 0
-
-    readonly property var filteredApps: {
-        const q = searchInput.text.trim().toLowerCase();
-        const apps = DesktopEntries.applications.values;
-        const list = [];
-        for (let i = 0; i < apps.length; i++) {
-            const app = apps[i];
-            if (!app || app.noDisplay) continue;
-            if (q.length === 0) {
-                list.push(app);
-            } else {
-                const name = (app.name || "").toLowerCase();
-                const generic = (app.genericName || "").toLowerCase();
-                const comment = (app.comment || "").toLowerCase();
-                if (name.includes(q) || generic.includes(q) || comment.includes(q)) {
-                    list.push(app);
-                }
-            }
+    function executeSecondary(item) {
+        if (!item) return;
+        if (item.kind === "app") {
+            ShellState.openSettings("Overview");
+        } else if (item.kind === "action" && item.actionObj && item.actionObj.alt) {
+            item.actionObj.alt();
+        } else if (item.kind === "file" && item.filePath) {
+            const dir = item.filePath.substring(0, item.filePath.lastIndexOf("/"));
+            Quickshell.execDetached(["sh", "-c", "foot -D \"" + dir.replace(/"/g, '\\"') + "\""]);
+            ShellState.closeLauncher();
         }
-        list.sort((a, b) => (a.name || "").localeCompare(b.name || ""));
-        return list;
-    }
-
-    readonly property var bestMatch: filteredApps.length > 0 ? filteredApps[0] : null
-    readonly property var otherMatches: filteredApps.length > 1 ? filteredApps.slice(1) : []
-
-    function launchEntry(entry) {
-        if (!entry) return;
-        if (entry.runInTerminal) {
-            Quickshell.execDetached(["foot", "-e", ...entry.command]);
-        } else {
-            entry.execute();
-        }
-        ShellState.closeLauncher();
     }
 
     function moveSelection(delta) {
-        const count = filteredApps.length;
-        if (count <= 0) {
-            selectedIndex = 0;
-            return;
-        }
-        selectedIndex = Math.max(0, Math.min(count - 1, selectedIndex + delta));
+        if (results.length === 0) { selectedIndex = 0; return; }
+        selectedIndex = Math.max(0, Math.min(results.length - 1, selectedIndex + delta));
+        resultList.positionViewAtIndex(selectedIndex, ListView.Contain);
     }
 
     Connections {
         target: ShellState
         function onLauncherOpenChanged() {
             if (ShellState.launcherOpen) {
+                root.activeTab = ShellState.launcherFilter || "all";
                 searchInput.text = "";
                 root.selectedIndex = 0;
                 searchInput.forceActiveFocus();
             }
         }
+        function onLauncherFilterChanged() {
+            root.activeTab = ShellState.launcherFilter || "all";
+            root.selectedIndex = 0;
+        }
     }
 
+    // Backdrop
     Rectangle {
         anchors.fill: parent
-        color: "#66060709"
+        color: Theme.isLight ? "#2A10211D" : "#5508120F"
+        opacity: ShellState.launcherOpen ? 1.0 : 0.0
+        Behavior on opacity { NumberAnimation { id: modalAnim; duration: Theme.animMid; easing.type: Easing.OutCubic } }
 
         MouseArea {
             anchors.fill: parent
@@ -100,290 +181,444 @@ PanelWindow {
         }
     }
 
+    // Centered Modal Card matching PDF panel_2 (760x456 fits cleanly inside 1280x720)
     Rectangle {
         id: card
-        width: 520
-        implicitHeight: Math.min(460, cardCol.implicitHeight + 28)
+        width: 760
+        height: 456
         anchors.centerIn: parent
-        color: Theme.bgSurface
-        radius: 14
+        radius: Theme.panelRadius
+        color: Theme.bgPanelGlass
         border.width: 1
-        border.color: Theme.borderSubtle
+        border.color: Theme.borderHairline
+        opacity: ShellState.launcherOpen ? 1.0 : 0.0
+        scale: ShellState.launcherOpen ? 1.0 : 0.96
+        Behavior on opacity { NumberAnimation { duration: Theme.animMid; easing.type: Easing.OutCubic } }
+        Behavior on scale { NumberAnimation { duration: Theme.animMid; easing.type: Easing.OutCubic } }
 
-        MouseArea {
-            anchors.fill: parent
-            onClicked: function(mouse) { mouse.accepted = true; }
-        }
+        MouseArea { anchors.fill: parent }
 
         ColumnLayout {
-            id: cardCol
-            anchors.top: parent.top
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.margins: 16
-            spacing: 10
+            anchors.fill: parent
+            spacing: 0
 
-            // Search input
+            // Top Search Bar
             Item {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 32
-
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "Search applications..."
-                    color: Theme.textDim
-                    font.family: Theme.fontUI
-                    font.pixelSize: 16
-                    renderType: Text.NativeRendering
-                    visible: searchInput.text.length === 0
-                }
-
-                TextInput {
-                    id: searchInput
-                    anchors.fill: parent
-                    verticalAlignment: TextInput.AlignVCenter
-                    color: Theme.textBone
-                    font.family: Theme.fontUI
-                    font.pixelSize: 16
-                    renderType: Text.NativeRendering
-                    clip: true
-                    selectByMouse: true
-
-                    onTextChanged: root.selectedIndex = 0
-                    Keys.onUpPressed: root.moveSelection(-1)
-                    Keys.onDownPressed: root.moveSelection(1)
-                    Keys.onReturnPressed: {
-                        if (root.selectedIndex >= 0 && root.selectedIndex < root.filteredApps.length) {
-                            root.launchEntry(root.filteredApps[root.selectedIndex]);
-                        }
-                    }
-                    Keys.onEnterPressed: {
-                        if (root.selectedIndex >= 0 && root.selectedIndex < root.filteredApps.length) {
-                            root.launchEntry(root.filteredApps[root.selectedIndex]);
-                        }
-                    }
-                    Keys.onEscapePressed: ShellState.closeLauncher()
-                }
-            }
-
-            Rectangle {
-                Layout.fillWidth: true
-                Layout.preferredHeight: 1
-                color: Theme.borderSubtle
-            }
-
-            // "Best match" header
-            Text {
-                text: "Best match"
-                color: Theme.textMuted
-                font.family: Theme.fontUI
-                font.pixelSize: 11
-                font.weight: Font.Medium
-                renderType: Text.NativeRendering
-                visible: root.bestMatch !== null
-            }
-
-            Rectangle {
-                id: bestMatchRow
-                readonly property bool isSelected: root.selectedIndex === 0
-                readonly property string iconSource: (root.bestMatch && root.bestMatch.icon) ? Quickshell.iconPath(root.bestMatch.icon, true) : ""
-
-                Layout.fillWidth: true
-                Layout.preferredHeight: 42
-                radius: 10
-                visible: root.bestMatch !== null
-                color: isSelected ? Theme.textBone : (bestMouse.containsMouse ? Theme.bgElevated : Theme.bgElevated)
-                border.width: 1
-                border.color: Theme.borderSubtle
+                Layout.preferredHeight: 60
 
                 RowLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: 10
-                    anchors.rightMargin: 12
-                    spacing: 10
+                    anchors.leftMargin: 22
+                    anchors.rightMargin: 20
+                    spacing: 12
 
-                    Rectangle {
-                        Layout.preferredWidth: 28
-                        Layout.preferredHeight: 28
-                        radius: 7
-                        color: bestMatchRow.isSelected ? Theme.bgVoid : Theme.bgSurface
+                    SvgIcon { name: "search"; size: 17; color: Theme.textMuted }
 
-                        IconImage {
-                            id: bestIcon
-                            anchors.centerIn: parent
-                            implicitSize: 24
-                            width: 24
-                            height: 24
-                            mipmap: true
-                            source: bestMatchRow.iconSource
-                            visible: bestMatchRow.iconSource.length > 0 && status === Image.Ready
-                        }
+                    Item {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
 
                         Text {
-                            anchors.centerIn: parent
-                            text: "apps"
-                            color: Theme.textBone
-                            font.family: Theme.fontIcons
-                            font.pixelSize: 16
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "Search applications, files, or Paradox actions..."
+                            color: Theme.textDim
+                            font.family: Theme.fontUI
+                            font.pixelSize: 17
+                            visible: searchInput.text.length === 0
                             renderType: Text.NativeRendering
-                            visible: !bestIcon.visible
+                        }
+
+                        TextInput {
+                            id: searchInput
+                            anchors.fill: parent
+                            verticalAlignment: TextInput.AlignVCenter
+                            color: Theme.textBone
+                            font.family: Theme.fontUI
+                            font.pixelSize: 18
+                            renderType: Text.NativeRendering
+                            clip: true
+                            selectByMouse: true
+
+                            onTextChanged: root.selectedIndex = 0
+                            Keys.onUpPressed: root.moveSelection(-1)
+                            Keys.onDownPressed: root.moveSelection(1)
+                            Keys.onTabPressed: {
+                                const tabs = ["all", "apps", "files", "actions"];
+                                root.activeTab = tabs[(tabs.indexOf(root.activeTab) + 1) % tabs.length];
+                                root.selectedIndex = 0;
+                            }
+                            Keys.onReturnPressed: root.executePrimary(root.selectedItem)
+                            Keys.onEnterPressed: root.executePrimary(root.selectedItem)
+                            Keys.onEscapePressed: ShellState.closeLauncher()
+                        }
+                    }
+
+                    Rectangle {
+                        width: 34; height: 22; radius: 6
+                        color: Theme.bgTile
+                        border.width: 1; border.color: Theme.borderHairline
+                        Text {
+                            anchors.centerIn: parent
+                            text: "ESC"
+                            color: Theme.textMuted
+                            font.family: Theme.fontMono
+                            font.pixelSize: 10
+                            renderType: Text.NativeRendering
+                        }
+                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: ShellState.closeLauncher() }
+                    }
+                }
+            }
+
+            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.borderHairline }
+
+            // Category Filter Tabs
+            Item {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 40
+
+                RowLayout {
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.left: parent.left
+                    anchors.leftMargin: 22
+                    spacing: 20
+
+                    Repeater {
+                        model: [
+                            { id: "all",     label: "All results" },
+                            { id: "apps",    label: "Applications" },
+                            { id: "files",   label: "Files" },
+                            { id: "actions", label: "Actions" }
+                        ]
+                        delegate: Item {
+                            id: tabItem
+                            required property var modelData
+                            readonly property bool isActive: root.activeTab === modelData.id
+                            Layout.preferredWidth: tabTxt.implicitWidth
+                            Layout.preferredHeight: 36
+
+                            Text {
+                                id: tabTxt
+                                anchors.centerIn: parent
+                                text: tabItem.modelData.label
+                                color: tabItem.isActive ? Theme.textBone : (tabM.containsMouse ? Theme.textSecondary : Theme.textDim)
+                                font.family: Theme.fontUI
+                                font.pixelSize: 12
+                                font.weight: tabItem.isActive ? Font.Medium : Font.Normal
+                                renderType: Text.NativeRendering
+                            }
+
+                            Rectangle {
+                                visible: tabItem.isActive
+                                anchors.bottom: parent.bottom
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                height: 2
+                                radius: 1
+                                color: Theme.textBone
+                            }
+
+                            MouseArea {
+                                id: tabM
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: { root.activeTab = tabItem.modelData.id; root.selectedIndex = 0; }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Two-Column Body (Left results + Right App Actions Context Pane)
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.leftMargin: 18
+                Layout.rightMargin: 18
+                Layout.topMargin: 4
+                Layout.bottomMargin: 10
+                spacing: 14
+
+                // Left Results List
+                ListView {
+                    id: resultList
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    clip: true
+                    spacing: 6
+                    model: root.results
+                    boundsBehavior: Flickable.StopAtBounds
+
+                    delegate: Rectangle {
+                        id: rowCard
+                        required property var modelData
+                        required property int index
+                        readonly property bool selected: root.selectedIndex === index
+                        readonly property string deskIconSrc: modelData.desktopIcon ? Quickshell.iconPath(modelData.desktopIcon, true) : ""
+
+                        width: resultList.width
+                        height: 62
+                        radius: Theme.tileRadius
+                        color: selected ? Theme.surfaceChalkBright : (rowMouse.containsMouse ? Theme.bgTile : "transparent")
+                        Behavior on color { ColorAnimation { duration: Theme.animFast } }
+
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: 14
+                            anchors.rightMargin: 14
+                            spacing: 12
+
+                            Rectangle {
+                                Layout.preferredWidth: 36
+                                Layout.preferredHeight: 36
+                                radius: 10
+                                color: rowCard.selected ? Theme.accent : Theme.bgTileAlt
+
+                                IconImage {
+                                    id: appImg
+                                    anchors.centerIn: parent
+                                    implicitSize: 22
+                                    width: 22
+                                    height: 22
+                                    mipmap: true
+                                    source: rowCard.deskIconSrc
+                                    visible: rowCard.deskIconSrc.length > 0 && status === Image.Ready
+                                }
+
+                                SvgIcon {
+                                    anchors.centerIn: parent
+                                    visible: !appImg.visible
+                                    name: rowCard.modelData.icon || "paradox-grid"
+                                    size: 16
+                                    color: rowCard.selected ? Theme.textOnAccent : Theme.textSecondary
+                                }
+                            }
+
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 2
+
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: rowCard.modelData.title || ""
+                                    color: rowCard.selected ? Theme.textOnChalk : Theme.textBone
+                                    font.family: Theme.fontUI
+                                    font.pixelSize: 14
+                                    font.weight: Font.Medium
+                                    elide: Text.ElideRight
+                                    renderType: Text.NativeRendering
+                                }
+
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: rowCard.modelData.subtitle || ""
+                                    color: rowCard.selected ? Theme.textMutedOnChalk : Theme.textMuted
+                                    font.family: Theme.fontUI
+                                    font.pixelSize: 11
+                                    elide: Text.ElideRight
+                                    renderType: Text.NativeRendering
+                                }
+                            }
+
+                            Rectangle {
+                                visible: rowCard.selected
+                                Layout.preferredWidth: 22
+                                Layout.preferredHeight: 22
+                                radius: 6
+                                color: "#1F1D3029"
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "↵"
+                                    color: Theme.textOnChalk
+                                    font.family: Theme.fontMono
+                                    font.pixelSize: 11
+                                }
+                            }
+                        }
+
+                        MouseArea {
+                            id: rowMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onEntered: root.selectedIndex = rowCard.index
+                            onClicked: root.executePrimary(rowCard.modelData)
                         }
                     }
 
                     Text {
-                        Layout.fillWidth: true
-                        text: root.bestMatch ? (root.bestMatch.name || "") : ""
-                        color: bestMatchRow.isSelected ? Theme.bgVoid : Theme.textBone
+                        anchors.centerIn: parent
+                        visible: root.results.length === 0
+                        text: "No matches found"
+                        color: Theme.textMuted
                         font.family: Theme.fontUI
                         font.pixelSize: 13
-                        font.weight: Font.Medium
-                        renderType: Text.NativeRendering
-                        elide: Text.ElideRight
-                    }
-
-                    Text {
-                        text: "Enter"
-                        color: bestMatchRow.isSelected ? Theme.textDim : Theme.textMuted
-                        font.family: Theme.fontMono
-                        font.pixelSize: 11
                         renderType: Text.NativeRendering
                     }
                 }
 
-                MouseArea {
-                    id: bestMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onEntered: root.selectedIndex = 0
-                    onClicked: root.launchEntry(root.bestMatch)
-                }
-            }
+                // Right App Actions Context Pane (matches PDF panel_2)
+                Rectangle {
+                    Layout.preferredWidth: 228
+                    Layout.fillHeight: true
+                    radius: Theme.cardRadius
+                    color: Theme.bgTile
+                    border.width: 1
+                    border.color: Theme.borderHairline
+                    visible: root.selectedItem !== null
 
-            // "Other" header
-            Text {
-                text: "Other"
-                color: Theme.textMuted
-                font.family: Theme.fontUI
-                font.pixelSize: 11
-                font.weight: Font.Medium
-                renderType: Text.NativeRendering
-                visible: root.otherMatches.length > 0
-            }
-
-            ListView {
-                id: otherList
-                Layout.fillWidth: true
-                Layout.preferredHeight: Math.min(210, root.otherMatches.length * 40)
-                clip: true
-                spacing: 2
-                model: root.otherMatches
-                boundsBehavior: Flickable.StopAtBounds
-                visible: root.otherMatches.length > 0
-
-                delegate: Rectangle {
-                    id: otherRow
-                    required property var modelData
-                    required property int index
-
-                    readonly property int realIndex: index + 1
-                    readonly property bool isSelected: root.selectedIndex === realIndex
-                    readonly property string iconSource: modelData.icon ? Quickshell.iconPath(modelData.icon, true) : ""
-
-                    width: otherList.width
-                    height: 38
-                    radius: 8
-                    color: isSelected ? Theme.bgElevated : (otherMouse.containsMouse ? "#0EECEAE4" : "transparent")
-                    border.width: isSelected ? 1 : 0
-                    border.color: Theme.borderSubtle
-
-                    RowLayout {
+                    ColumnLayout {
                         anchors.fill: parent
-                        anchors.leftMargin: 10
-                        anchors.rightMargin: 10
+                        anchors.margins: 16
                         spacing: 10
 
                         Rectangle {
-                            Layout.preferredWidth: 26
-                            Layout.preferredHeight: 26
-                            radius: 6
-                            color: Theme.bgElevated
-
-                            IconImage {
-                                id: otherIcon
+                            Layout.preferredWidth: 38
+                            Layout.preferredHeight: 38
+                            radius: 10
+                            color: Theme.accent
+                            SvgIcon {
                                 anchors.centerIn: parent
-                                implicitSize: 24
-                                width: 24
-                                height: 24
-                                mipmap: true
-                                source: otherRow.iconSource
-                                visible: otherRow.iconSource.length > 0 && status === Image.Ready
-                            }
-
-                            Text {
-                                anchors.centerIn: parent
-                                text: "apps"
-                                color: Theme.textMuted
-                                font.family: Theme.fontIcons
-                                font.pixelSize: 16
-                                renderType: Text.NativeRendering
-                                visible: !otherIcon.visible
+                                name: root.selectedItem ? (root.selectedItem.icon || "paradox-grid") : "paradox-grid"
+                                size: 17
+                                color: Theme.textOnAccent
                             }
                         }
 
                         Text {
                             Layout.fillWidth: true
-                            text: otherRow.modelData.name || ""
+                            text: root.selectedItem ? root.selectedItem.title : ""
                             color: Theme.textBone
                             font.family: Theme.fontUI
-                            font.pixelSize: 13
-                            renderType: Text.NativeRendering
+                            font.pixelSize: 16
+                            font.weight: Font.Medium
                             elide: Text.ElideRight
+                            renderType: Text.NativeRendering
                         }
 
                         Text {
-                            text: otherRow.modelData.runInTerminal ? "Terminal" : "App"
+                            Layout.fillWidth: true
+                            text: root.selectedItem ? ((root.selectedItem.categoryLabel || "Item") + " · " + (root.selectedItem.subtitle || "")) : ""
                             color: Theme.textMuted
-                            font.family: Theme.fontMono
+                            font.family: Theme.fontUI
                             font.pixelSize: 11
+                            elide: Text.ElideRight
                             renderType: Text.NativeRendering
                         }
-                    }
 
-                    MouseArea {
-                        id: otherMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onEntered: root.selectedIndex = otherRow.realIndex
-                        onClicked: root.launchEntry(otherRow.modelData)
+                        Text {
+                            Layout.topMargin: 8
+                            text: "APP ACTIONS"
+                            color: Theme.textDim
+                            font.family: Theme.fontMono
+                            font.pixelSize: 10
+                            font.letterSpacing: 1.0
+                            renderType: Text.NativeRendering
+                        }
+
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 36
+                            radius: 10
+                            color: act1Mouse.containsMouse ? Theme.bgTileHover : Theme.bgTileAlt
+                            border.width: 1
+                            border.color: Theme.borderHairline
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: 12
+                                anchors.rightMargin: 12
+                                Text {
+                                    text: root.selectedItem ? (root.selectedItem.act1 || "Open") : "Open"
+                                    color: Theme.textBone
+                                    font.family: Theme.fontUI
+                                    font.pixelSize: 12
+                                    renderType: Text.NativeRendering
+                                }
+                                Item { Layout.fillWidth: true }
+                                Text { text: "→"; color: Theme.textSecondary; font.pixelSize: 12 }
+                            }
+                            MouseArea {
+                                id: act1Mouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: root.executePrimary(root.selectedItem)
+                            }
+                        }
+
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 36
+                            radius: 10
+                            color: act2Mouse.containsMouse ? Theme.bgTileHover : Theme.bgTileAlt
+                            border.width: 1
+                            border.color: Theme.borderHairline
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: 12
+                                anchors.rightMargin: 12
+                                Text {
+                                    text: root.selectedItem ? (root.selectedItem.act2 || "Options") : "Options"
+                                    color: Theme.textBone
+                                    font.family: Theme.fontUI
+                                    font.pixelSize: 12
+                                    renderType: Text.NativeRendering
+                                }
+                                Item { Layout.fillWidth: true }
+                                Text { text: "→"; color: Theme.textSecondary; font.pixelSize: 12 }
+                            }
+                            MouseArea {
+                                id: act2Mouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: root.executeSecondary(root.selectedItem)
+                            }
+                        }
+
+                        Item { Layout.fillHeight: true }
                     }
                 }
             }
 
-            Text {
-                Layout.fillWidth: true
-                horizontalAlignment: Text.AlignHCenter
-                text: "No matching applications"
-                color: Theme.textMuted
-                font.family: Theme.fontUI
-                font.pixelSize: 12
-                renderType: Text.NativeRendering
-                visible: root.filteredApps.length === 0
-            }
+            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.borderHairline }
 
-            Rectangle {
+            // Footer Hint Row
+            Item {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 1
-                color: Theme.borderSubtle
-            }
+                Layout.preferredHeight: 34
 
-            Text {
-                text: "Up/Down move   ·   Enter open   ·   Tab actions   ·   Esc close"
-                color: Theme.textMuted
-                font.family: Theme.fontMono
-                font.pixelSize: 11
-                renderType: Text.NativeRendering
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 20
+                    anchors.rightMargin: 20
+
+                    Text {
+                        text: "↑↓ Navigate   ·   Tab Filter"
+                        color: Theme.textDim
+                        font.family: Theme.fontUI
+                        font.pixelSize: 10
+                        renderType: Text.NativeRendering
+                    }
+                    Item { Layout.fillWidth: true }
+                    Text {
+                        text: "↵ Open"
+                        color: Theme.textMuted
+                        font.family: Theme.fontUI
+                        font.pixelSize: 10
+                        renderType: Text.NativeRendering
+                    }
+                    Item { Layout.fillWidth: true }
+                    Text {
+                        text: root.results.length + " results"
+                        color: Theme.textDim
+                        font.family: Theme.fontMono
+                        font.pixelSize: 10
+                        renderType: Text.NativeRendering
+                    }
+                }
             }
         }
     }

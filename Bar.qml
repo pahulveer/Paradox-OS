@@ -2,16 +2,21 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Hyprland
-import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Services.Pipewire
 
 Item {
     id: root
 
-    property int metricPercent: 0
     readonly property var sink: Pipewire.defaultAudioSink
     readonly property var sinkAudio: sink ? sink.audio : null
+    readonly property int volPct: sinkAudio ? Math.round(sinkAudio.volume * 100) : 0
+    readonly property int activeWsId: Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 1
+    readonly property string activeWsName: {
+        const n = ShellState.workspaceNames[activeWsId];
+        return n ? n.toUpperCase() : "PERSONAL SPACE";
+    }
+    readonly property string paddedWs: activeWsId < 10 ? ("0" + activeWsId) : ("" + activeWsId)
 
     PwObjectTracker {
         objects: [Pipewire.defaultAudioSink]
@@ -22,35 +27,7 @@ Item {
         precision: SystemClock.Minutes
     }
 
-    Process {
-        id: metricProc
-        command: [
-            "sh", "-c",
-            "if ls /sys/class/power_supply/BAT*/capacity >/dev/null 2>&1; then cat /sys/class/power_supply/BAT*/capacity | head -n 1; else awk '/MemTotal:/ {t=$2} /MemAvailable:/ {a=$2} END {if (t>0) printf \"%.0f\\n\", (t-a)*100/t; else print 0}' /proc/meminfo; fi"
-        ]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const v = parseInt(this.text.trim(), 10);
-                if (!isNaN(v)) {
-                    root.metricPercent = Math.max(0, Math.min(100, v));
-                }
-            }
-        }
-    }
-
-    Timer {
-        interval: 4000
-        running: true
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: {
-            if (!metricProc.running) {
-                metricProc.running = true;
-            }
-        }
-    }
-
-    // Matte Top Bar (Page 3)
+    // 1. Top Floating Rail (wordmark, clock/notifications pill, system cluster pill)
     PanelWindow {
         id: topBar
         anchors {
@@ -58,240 +35,478 @@ Item {
             left: true
             right: true
         }
-        implicitHeight: 32
-        exclusiveZone: 32
-        color: Theme.bgVoid
+        implicitHeight: 46
+        exclusiveZone: 46
+        color: "transparent"
+        visible: !ShellState.playMode && !ShellState.locked
         WlrLayershell.namespace: "paradox:bar"
-
-        // Razor-thin 1px bottom border
-        Rectangle {
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            height: 1
-            color: Theme.borderHairline
-        }
+        WlrLayershell.layer: WlrLayer.Top
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
         Item {
             anchors.fill: parent
-            anchors.leftMargin: 14
-            anchors.rightMargin: 14
+            anchors.leftMargin: 16
+            anchors.rightMargin: 16
 
-            // Left side ONLY: clean workspace numbers 1  2  3  4
-            RowLayout {
+            // Left: Clean Paradox wordmark (opens Launcher)
+            Text {
+                id: brandTxt
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: 14
+                text: "paradox"
+                color: brandMouse.containsMouse ? Theme.accent : Theme.textBone
+                font.family: Theme.fontUI
+                font.pixelSize: 13
+                font.weight: Font.Medium
+                font.letterSpacing: 3.0
+                renderType: Text.NativeRendering
+                Behavior on color { ColorAnimation { duration: Theme.animFast } }
 
-                Repeater {
-                    model: 4
-
-                    delegate: Item {
-                        id: wsItem
-                        required property int index
-                        readonly property int wsId: index + 1
-                        readonly property bool isActive: Hyprland.focusedWorkspace !== null && Hyprland.focusedWorkspace.id === wsId
-
-                        Layout.preferredWidth: wsTxt.implicitWidth + 4
-                        Layout.preferredHeight: 24
-
-                        Text {
-                            id: wsTxt
-                            anchors.centerIn: parent
-                            text: wsItem.wsId
-                            color: wsItem.isActive
-                                ? Theme.textBone
-                                : (wsMouse.containsMouse ? Theme.textMuted : Theme.textInactive)
-                            font.family: Theme.fontUI
-                            font.pixelSize: 12
-                            font.weight: wsItem.isActive ? Font.Medium : Font.Normal
-                            renderType: Text.NativeRendering
-                        }
-
-                        MouseArea {
-                            id: wsMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: Hyprland.dispatch("hl.dsp.focus({ workspace = " + wsItem.wsId + " })")
-                        }
-                    }
+                MouseArea {
+                    id: brandMouse
+                    anchors.fill: parent
+                    anchors.margins: -6
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: ShellState.toggleLauncher("")
                 }
             }
 
-            // Right cluster: HH:mm • wifi • volume icon + int • metric % • Calm/Play pill
-            RowLayout {
+            // Center: Date & Time Pill (opens Notifications & Calendar)
+            Rectangle {
+                id: clockPill
+                anchors.centerIn: parent
+                height: 30
+                width: clockRow.implicitWidth + 24
+                radius: 15
+                color: ShellState.notificationsOpen ? Theme.bgTileAlt : (clockMouse.containsMouse ? Theme.bgTile : Theme.bgDockGlass)
+                border.width: 1
+                border.color: ShellState.notificationsOpen ? Theme.accent : Theme.borderHairline
+                Behavior on color { ColorAnimation { duration: Theme.animFast } }
+
+                RowLayout {
+                    id: clockRow
+                    anchors.centerIn: parent
+                    spacing: 8
+
+                    Text {
+                        text: Qt.formatDateTime(clock.date, "ddd, dd MMM")
+                        color: Theme.textMuted
+                        font.family: Theme.fontUI
+                        font.pixelSize: 11
+                        renderType: Text.NativeRendering
+                    }
+
+                    Text {
+                        text: Qt.formatDateTime(clock.date, "HH:mm")
+                        color: Theme.textBone
+                        font.family: Theme.fontUI
+                        font.pixelSize: 12
+                        font.weight: Font.DemiBold
+                        renderType: Text.NativeRendering
+                    }
+                }
+
+                MouseArea {
+                    id: clockMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: ShellState.toggleNotifications()
+                }
+            }
+
+            // Right: Separated target regions (System Controls | Notifications | Side Crown | Session)
+            Rectangle {
+                id: sysPill
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: 10
+                height: 30
+                width: sysRow.implicitWidth + 12
+                radius: 15
+                color: Theme.bgDockGlass
+                border.width: 1
+                border.color: Theme.borderHairline
 
-                Text {
-                    text: Qt.formatDateTime(clock.date, "HH:mm")
-                    color: Theme.textBone
-                    font.family: Theme.fontMono
-                    font.pixelSize: 12
-                    font.weight: Font.Medium
-                    renderType: Text.NativeRendering
-                }
+                RowLayout {
+                    id: sysRow
+                    anchors.centerIn: parent
+                    spacing: 4
 
-                Text {
-                    text: "•"
-                    color: Theme.textDim
-                    font.family: Theme.fontUI
-                    font.pixelSize: 11
-                }
-
-                // Status cluster -> opens Control Center
-                Item {
-                    Layout.preferredWidth: statusRow.implicitWidth
-                    Layout.preferredHeight: 24
-
-                    RowLayout {
-                        id: statusRow
-                        anchors.centerIn: parent
-                        spacing: 10
-
-                        Text {
-                            text: "wifi"
-                            color: statusMouse.containsMouse ? Theme.textBone : Theme.textMuted
-                            font.family: Theme.fontIcons
-                            font.pixelSize: 16
-                            renderType: Text.NativeRendering
-                        }
+                    // Region 1: Network + Sound + Battery/Metric -> Control Center
+                    Rectangle {
+                        Layout.preferredHeight: 24
+                        Layout.preferredWidth: hwRow.implicitWidth + 14
+                        radius: 12
+                        color: ShellState.controlOpen ? Theme.bgTileAlt : (hwMouse.containsMouse ? Theme.bgTile : "transparent")
 
                         RowLayout {
-                            spacing: 4
-                            Text {
-                                text: (root.sinkAudio && root.sinkAudio.muted) ? "volume_off" : "volume_up"
-                                color: statusMouse.containsMouse ? Theme.textBone : Theme.textMuted
-                                font.family: Theme.fontIcons
-                                font.pixelSize: 16
-                                renderType: Text.NativeRendering
+                            id: hwRow
+                            anchors.centerIn: parent
+                            spacing: 8
+
+                            SvgIcon {
+                                name: ShellState.wifiOn ? "wifi" : "wifi-off"
+                                size: 13
+                                color: ShellState.wifiOn ? Theme.textBone : Theme.textMuted
                             }
-                            Text {
-                                text: root.sinkAudio ? Math.round(root.sinkAudio.volume * 100) : "0"
-                                color: Theme.textBone
-                                font.family: Theme.fontMono
-                                font.pixelSize: 12
-                                font.weight: Font.Normal
-                                renderType: Text.NativeRendering
+
+                            SvgIcon {
+                                name: (root.sinkAudio && root.sinkAudio.muted) ? "mute" : "volume"
+                                size: 13
+                                color: (root.sinkAudio && root.sinkAudio.muted) ? Theme.accentCoral : Theme.textBone
+                            }
+
+                            RowLayout {
+                                spacing: 4
+                                SvgIcon {
+                                    name: "battery"
+                                    size: 14
+                                    color: Theme.textBone
+                                }
+                                Text {
+                                    text: ShellState.batteryPercent + "%"
+                                    color: Theme.textBone
+                                    font.family: Theme.fontMono
+                                    font.pixelSize: 11
+                                    font.weight: Font.Medium
+                                    renderType: Text.NativeRendering
+                                }
                             }
                         }
 
-                        RowLayout {
-                            spacing: 3
-                            Text {
-                                text: "battery_std"
-                                color: statusMouse.containsMouse ? Theme.textBone : Theme.textMuted
-                                font.family: Theme.fontIcons
-                                font.pixelSize: 16
-                                renderType: Text.NativeRendering
-                            }
-                            Text {
-                                text: root.metricPercent + "%"
-                                color: Theme.textBone
-                                font.family: Theme.fontMono
-                                font.pixelSize: 12
-                                font.weight: Font.Normal
-                                renderType: Text.NativeRendering
-                            }
+                        MouseArea {
+                            id: hwMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: ShellState.toggleControl()
                         }
                     }
 
-                    MouseArea {
-                        id: statusMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: ShellState.toggleControl()
-                    }
-                }
+                    // Region 2: Notifications Bell
+                    Rectangle {
+                        Layout.preferredWidth: 24
+                        Layout.preferredHeight: 24
+                        radius: 12
+                        color: ShellState.notificationsOpen ? Theme.bgTileAlt : (bellMouse.containsMouse ? Theme.bgTile : "transparent")
 
-                // Compact Calm / Play pill
-                Rectangle {
-                    Layout.preferredHeight: 22
-                    Layout.preferredWidth: modeRow.implicitWidth + 4
-                    radius: 6
-                    color: Theme.bgSurface
-                    border.width: 1
-                    border.color: Theme.borderSubtle
-
-                    RowLayout {
-                        id: modeRow
-                        anchors.centerIn: parent
-                        spacing: 2
-
-                        Rectangle {
-                            Layout.preferredWidth: 38
-                            Layout.preferredHeight: 18
-                            radius: 4
-                            color: !ShellState.playMode ? Theme.bgElevated : "transparent"
-
-                            Text {
-                                anchors.centerIn: parent
-                                text: "Calm"
-                                color: !ShellState.playMode ? Theme.textBone : Theme.textMuted
-                                font.family: Theme.fontUI
-                                font.pixelSize: 11
-                                font.weight: Font.Medium
-                                renderType: Text.NativeRendering
-                            }
+                        SvgIcon {
+                            anchors.centerIn: parent
+                            name: "bell"
+                            size: 13
+                            color: ShellState.doNotDisturb ? Theme.textMuted : Theme.textBone
                         }
 
                         Rectangle {
-                            Layout.preferredWidth: 34
-                            Layout.preferredHeight: 18
-                            radius: 4
-                            color: ShellState.playMode ? Theme.accentPlay : "transparent"
+                            visible: ShellState.recentNotifications.length > 0 && !ShellState.doNotDisturb
+                            width: 5
+                            height: 5
+                            radius: 2.5
+                            color: Theme.accent
+                            anchors.top: parent.top
+                            anchors.right: parent.right
+                            anchors.topMargin: 4
+                            anchors.rightMargin: 4
+                        }
 
-                            Text {
-                                anchors.centerIn: parent
-                                text: "Play"
-                                color: ShellState.playMode ? Theme.bgVoid : Theme.textMuted
-                                font.family: Theme.fontUI
-                                font.pixelSize: 11
-                                font.weight: Font.Medium
-                                renderType: Text.NativeRendering
-                            }
+                        MouseArea {
+                            id: bellMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: ShellState.toggleNotifications()
                         }
                     }
 
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: ShellState.togglePlayMode()
+                    // Region 3: Side Crown Quick Dial
+                    Rectangle {
+                        Layout.preferredWidth: 24
+                        Layout.preferredHeight: 24
+                        radius: 12
+                        color: ShellState.wheelOpen ? Theme.bgTileAlt : (crownMouse.containsMouse ? Theme.bgTile : "transparent")
+
+                        SvgIcon {
+                            anchors.centerIn: parent
+                            name: "crown"
+                            size: 13
+                            color: ShellState.wheelOpen ? Theme.accent : Theme.textBone
+                        }
+
+                        MouseArea {
+                            id: crownMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: ShellState.toggleWheel()
+                        }
+                    }
+
+                    // Region 4: Session / Power Menu
+                    Rectangle {
+                        Layout.preferredWidth: 24
+                        Layout.preferredHeight: 24
+                        radius: 12
+                        color: ShellState.sessionOpen ? Theme.bgTileAlt : (pwrMouse.containsMouse ? Theme.bgTile : "transparent")
+
+                        SvgIcon {
+                            anchors.centerIn: parent
+                            name: "power"
+                            size: 13
+                            color: ShellState.sessionOpen ? Theme.accentCoral : Theme.textBone
+                        }
+
+                        MouseArea {
+                            id: pwrMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: ShellState.toggleSession()
+                        }
                     }
                 }
             }
         }
     }
 
-    // Bottom hint strip (centered at bottom margin 12, hidden in Play Mode)
+    // 2. Left Floating App & Workspace Dock Rail (matches Figma PDF all desktop panels)
     PanelWindow {
-        id: hintBar
+        id: leftDock
         anchors {
-            bottom: true
+            left: true
         }
         margins {
-            bottom: 12
+            left: 12
         }
-        implicitWidth: hintText.implicitWidth + 16
-        implicitHeight: 20
+        implicitWidth: 46
+        implicitHeight: dockCol.implicitHeight + 16
         exclusiveZone: 0
         color: "transparent"
-        visible: !ShellState.playMode
+        visible: !ShellState.playMode && !ShellState.locked
+        WlrLayershell.namespace: "paradox:dock"
+        WlrLayershell.layer: WlrLayer.Top
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+
+        Rectangle {
+            anchors.fill: parent
+            radius: 23
+            color: Theme.bgDockGlass
+            border.width: 1
+            border.color: Theme.borderHairline
+
+            ColumnLayout {
+                id: dockCol
+                anchors.centerIn: parent
+                spacing: 10
+
+                // Quick App & Surface Rail
+                Repeater {
+                    model: [
+                        { id: "spaces", icon: "paradox-grid", primary: true },
+                        { id: "term",   icon: "terminal",     primary: false },
+                        { id: "files",  icon: "folder",       primary: false },
+                        { id: "web",    icon: "globe",        primary: false },
+                        { id: "ctrl",   icon: "sliders",      primary: false }
+                    ]
+
+                    delegate: Rectangle {
+                        id: dockBtn
+                        required property var modelData
+                        readonly property bool highlighted: modelData.primary || (modelData.id === "ctrl" && ShellState.controlOpen)
+                        Layout.alignment: Qt.AlignHCenter
+                        width: modelData.primary ? 32 : 30
+                        height: modelData.primary ? 32 : 30
+                        radius: width / 2
+                        color: modelData.primary
+                            ? (ShellState.spacesOpen ? Theme.accentCoral : Theme.accent)
+                            : (dockMouse.containsMouse || (modelData.id === "ctrl" && ShellState.controlOpen) ? Theme.bgTileHover : "transparent")
+                        Behavior on color { ColorAnimation { duration: Theme.animFast } }
+
+                        SvgIcon {
+                            anchors.centerIn: parent
+                            name: modelData.icon
+                            size: 16
+                            color: modelData.primary ? Theme.textOnAccent : (dockMouse.containsMouse ? Theme.textBone : Theme.textSecondary)
+                        }
+
+                        MouseArea {
+                            id: dockMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            acceptedButtons: Qt.LeftButton | Qt.RightButton
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: mouse => {
+                                if (modelData.id === "spaces") {
+                                    if (mouse.button === Qt.RightButton) ShellState.widgetsVisible = !ShellState.widgetsVisible;
+                                    else ShellState.toggleSpaces();
+                                } else if (modelData.id === "term") {
+                                    Quickshell.execDetached(["foot"]);
+                                } else if (modelData.id === "files") {
+                                    ShellState.toggleLauncher("files");
+                                } else if (modelData.id === "web") {
+                                    ShellState.toggleLauncher("apps");
+                                } else if (modelData.id === "ctrl") {
+                                    ShellState.toggleControl();
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Subtle separator
+                Rectangle {
+                    Layout.alignment: Qt.AlignHCenter
+                    width: 20
+                    height: 1
+                    color: Theme.borderHairline
+                }
+
+                // Vertical Workspace Pills (Active Space glows as Terracotta Coral vertical pill)
+                ColumnLayout {
+                    Layout.alignment: Qt.AlignHCenter
+                    spacing: 6
+
+                    Repeater {
+                        model: 4
+                        delegate: Rectangle {
+                            id: wsPill
+                            required property int index
+                            readonly property int wsId: index + 1
+                            readonly property bool active: root.activeWsId === wsId
+
+                            Layout.alignment: Qt.AlignHCenter
+                            width: 24
+                            height: active ? 32 : 22
+                            radius: 12
+                            color: active
+                                ? Theme.accentCoral
+                                : (wsMouse.containsMouse ? Theme.bgTileHover : Theme.bgTile)
+                            Behavior on height { NumberAnimation { duration: Theme.animFast; easing.type: Easing.OutCubic } }
+                            Behavior on color { ColorAnimation { duration: Theme.animFast } }
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: wsPill.wsId
+                                color: wsPill.active ? Theme.textOnCoral : Theme.textSecondary
+                                font.family: Theme.fontUI
+                                font.pixelSize: 10
+                                font.weight: wsPill.active ? Font.DemiBold : Font.Medium
+                                renderType: Text.NativeRendering
+                            }
+
+                            MouseArea {
+                                id: wsMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: Hyprland.dispatch("hl.dsp.focus({ workspace = " + wsPill.wsId + " })")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // 3. Bottom Metadata & Hint Strip (matches PDF footer across screens)
+    PanelWindow {
+        id: bottomBar
+        anchors {
+            bottom: true
+            left: true
+            right: true
+        }
+        implicitHeight: 28
+        exclusiveZone: 28
+        color: "transparent"
+        visible: !ShellState.playMode && !ShellState.locked
         WlrLayershell.namespace: "paradox:hint"
         WlrLayershell.layer: WlrLayer.Bottom
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
-        Text {
-            id: hintText
-            anchors.centerIn: parent
-            text: "Super + Space launcher   •   Super + G play mode   •   Super + A control center"
-            color: Theme.textDim
-            font.family: Theme.fontMono
-            font.pixelSize: 11
-            renderType: Text.NativeRendering
+        Item {
+            anchors.fill: parent
+            anchors.leftMargin: 76
+            anchors.rightMargin: 18
+
+            Text {
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                text: root.paddedWs + "  /  " + root.activeWsName
+                color: spaceLinkMouse.containsMouse ? Theme.textBone : Theme.textDim
+                font.family: Theme.fontMono
+                font.pixelSize: 10
+                font.letterSpacing: 0.6
+                renderType: Text.NativeRendering
+
+                MouseArea {
+                    id: spaceLinkMouse
+                    anchors.fill: parent
+                    anchors.margins: -4
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: ShellState.toggleSpaces()
+                }
+            }
+
+            RowLayout {
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 14
+
+                Text {
+                    text: "Super  Search"
+                    color: sHint.containsMouse ? Theme.textBone : Theme.textDim
+                    font.family: Theme.fontUI
+                    font.pixelSize: 10
+                    renderType: Text.NativeRendering
+                    MouseArea {
+                        id: sHint
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: ShellState.toggleLauncher("")
+                    }
+                }
+                Text { text: "/"; color: Theme.textInactive; font.pixelSize: 10 }
+                Text {
+                    text: "Super + W  Spaces"
+                    color: wHint.containsMouse ? Theme.textBone : Theme.textDim
+                    font.family: Theme.fontUI
+                    font.pixelSize: 10
+                    renderType: Text.NativeRendering
+                    MouseArea {
+                        id: wHint
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: ShellState.toggleSpaces()
+                    }
+                }
+                Text { text: "/"; color: Theme.textInactive; font.pixelSize: 10 }
+                Text {
+                    text: "Alt + E  Crown"
+                    color: cHint.containsMouse ? Theme.textBone : Theme.textDim
+                    font.family: Theme.fontUI
+                    font.pixelSize: 10
+                    renderType: Text.NativeRendering
+                    MouseArea {
+                        id: cHint
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: ShellState.toggleWheel()
+                    }
+                }
+                Text { text: "/"; color: Theme.textInactive; font.pixelSize: 10 }
+                Text {
+                    text: "Esc  Dismiss"
+                    color: Theme.textDim
+                    font.family: Theme.fontUI
+                    font.pixelSize: 10
+                    renderType: Text.NativeRendering
+                }
+            }
         }
     }
 }

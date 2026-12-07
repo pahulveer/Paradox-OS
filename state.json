@@ -1,0 +1,11 @@
+{
+  "themeMode": "moss",
+  "accentId": "pistachio",
+  "scalePreset": "comfortable",
+  "cornerRadius": 24,
+  "reduceMotion": false,
+  "doNotDisturb": false,
+  "nightLight": false,
+  "brightnessVal": 80,
+  "focusDurationMins": 50
+}
