@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+BOTTLE="${PARADOX_BOTTLE:-ParadoxApps}"
+if [ $# -lt 1 ]; then
+    exec flatpak run com.usebottles.bottles
+fi
+exec flatpak run --command=bottles-cli com.usebottles.bottles run -b "$BOTTLE" -e "$1" -- "${@:2}"

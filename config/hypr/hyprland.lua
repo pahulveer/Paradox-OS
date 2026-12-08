@@ -87,3 +87,11 @@ end)
 hl.env("GTK_THEME", "adw-gtk3-dark")
 hl.env("QT_QPA_PLATFORM", "wayland;xcb")
 hl.env("QT_QPA_PLATFORMTHEME", "qt6ct")
+
+-- Expose Flatpak & Bottles Windows shortcuts to Quickshell Launcher
+hl.env("XDG_DATA_DIRS", "/var/lib/flatpak/exports/share:" .. os.getenv("HOME") .. "/.local/share/flatpak/exports/share:/usr/local/share:/usr/share")
+hl.config({
+    xwayland = {
+        force_zero_scaling = true,
+    },
+})

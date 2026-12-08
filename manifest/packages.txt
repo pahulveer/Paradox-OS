@@ -30,3 +30,4 @@ qt6-qtsvg
 papirus-icon-theme
 material-icons-fonts
 wf-recorder
+flatpak
