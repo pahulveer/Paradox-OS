@@ -306,8 +306,8 @@ PanelWindow {
             Quickshell.execDetached(["sh", "-c", "xdg-open \"" + item.filePath.replace(/"/g, '\\"') + "\" 2>/dev/null || foot -e less \"" + item.filePath.replace(/"/g, '\\"') + "\""]);
             ShellState.closeLauncher();
         } else if (item.kind === "clipboard" && item.id) {
-            Quickshell.execDetached([root.paradoxClipBin, "copy", item.id]);
             ShellState.closeLauncher();
+            Quickshell.execDetached([root.paradoxClipBin, "paste", item.id]);
         }
     }
 
@@ -867,7 +867,7 @@ PanelWindow {
                                 anchors.leftMargin: 12
                                 anchors.rightMargin: 12
                                 Text {
-                                    text: "Copy to clipboard"
+                                    text: "Paste to active window"
                                     textFormat: Text.PlainText
                                     color: Theme.textBone
                                     font.family: Theme.fontUI

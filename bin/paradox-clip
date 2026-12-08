@@ -8,7 +8,21 @@ id="${2:-}"
 case "$cmd" in
     copy)
         [ -n "$id" ] || exit 1
-        printf '%s\t\n' "$id" | cliphist decode | wl-copy
+        printf '%s\t\n' "$id" | cliphist decode | wl-copy >/dev/null 2>&1
+        ;;
+    paste)
+        [ -n "$id" ] || exit 1
+        printf '%s\t\n' "$id" | cliphist decode | wl-copy >/dev/null 2>&1
+        sleep 0.15
+        cls="$(hyprctl activewindow 2>/dev/null | awk '/^\tclass:/ {print $2; exit}')"
+        case "$cls" in
+            foot|footclient|kitty|Alacritty|org.wezfurlong.wezterm|com.mitchellh.ghostty)
+                hyprctl 'dispatch hl.dsp.send_shortcut({ mods = "CTRL SHIFT", key = "V" })' >/dev/null 2>&1 || true
+                ;;
+            *)
+                hyprctl 'dispatch hl.dsp.send_shortcut({ mods = "CTRL", key = "V" })' >/dev/null 2>&1 || true
+                ;;
+        esac
         ;;
     text)
         [ -n "$id" ] || exit 1
@@ -36,7 +50,7 @@ case "$cmd" in
         rm -rf "$CACHE_DIR"
         ;;
     *)
-        echo "Usage: paradox-clip {copy|text|image|delete|wipe} [id] [ext]" >&2
+        echo "Usage: paradox-clip {copy|paste|text|image|delete|wipe} [id] [ext]" >&2
         exit 1
         ;;
 esac
