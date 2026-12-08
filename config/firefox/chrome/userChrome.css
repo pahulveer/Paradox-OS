@@ -1,0 +1,145 @@
+/* Paradox OS — Minimal Void/Bone Theme for Firefox */
+
+:root {
+    --paradox-bg: #0c0d10;
+    --paradox-surface: #14161b;
+    --paradox-elevated: #1b1e25;
+    --paradox-border: #262a34;
+    --paradox-text: #eceae4;
+    --paradox-muted: #7e828c;
+    --paradox-accent: #ff643b;
+
+    /* Core Firefox theme tokens */
+    --lwt-accent-color: var(--paradox-bg) !important;
+    --lwt-text-color: var(--paradox-text) !important;
+    --toolbar-bgcolor: var(--paradox-bg) !important;
+    --toolbar-color: var(--paradox-text) !important;
+    --toolbar-field-background-color: var(--paradox-surface) !important;
+    --toolbar-field-color: var(--paradox-text) !important;
+    --toolbar-field-border-color: var(--paradox-border) !important;
+    --toolbar-field-focus-background-color: var(--paradox-surface) !important;
+    --toolbar-field-focus-color: var(--paradox-text) !important;
+    --toolbar-field-focus-border-color: var(--paradox-accent) !important;
+    --toolbarbutton-hover-background: var(--paradox-elevated) !important;
+    --toolbarbutton-active-background: #222630 !important;
+    --tab-selected-bgcolor: var(--paradox-surface) !important;
+    --tab-selected-textcolor: var(--paradox-text) !important;
+    --chrome-content-separator-color: rgba(255, 255, 255, 0.06) !important;
+    --arrowpanel-background: var(--paradox-surface) !important;
+    --arrowpanel-color: var(--paradox-text) !important;
+    --arrowpanel-border-color: var(--paradox-border) !important;
+    --panel-separator-color: rgba(255, 255, 255, 0.08) !important;
+    --focus-outline-color: var(--paradox-accent) !important;
+    --tab-min-height: 30px !important;
+}
+
+/* Typography & matte obsidian chrome */
+#navigator-toolbox,
+#TabsToolbar,
+#nav-bar,
+#PersonalToolbar,
+menupopup,
+panel {
+    font-family: "Manrope", sans-serif !important;
+    background-color: var(--paradox-bg) !important;
+    color: var(--paradox-text) !important;
+}
+
+#navigator-toolbox {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
+}
+
+/* Hide window controls & wasted spacers on Hyprland */
+.titlebar-buttonbox-container,
+.titlebar-spacer[type="pre-tabs"],
+.titlebar-spacer[type="post-tabs"] {
+    display: none !important;
+}
+
+/* Minimal flat Void/Bone tabs */
+.tabbrowser-tab {
+    color: var(--paradox-muted) !important;
+    transition: color 140ms ease !important;
+}
+
+.tabbrowser-tab:hover {
+    color: var(--paradox-text) !important;
+}
+
+.tabbrowser-tab .tab-background {
+    border-radius: 8px !important;
+    margin-block: 4px !important;
+    border: 1px solid transparent !important;
+    box-shadow: none !important;
+}
+
+.tabbrowser-tab:hover:not([selected]) .tab-background {
+    background-color: rgba(255, 255, 255, 0.04) !important;
+}
+
+.tabbrowser-tab[selected] {
+    color: var(--paradox-text) !important;
+}
+
+.tabbrowser-tab[selected] .tab-background {
+    background-color: var(--paradox-surface) !important;
+    border-color: var(--paradox-border) !important;
+    box-shadow: none !important;
+}
+
+/* Subtle coral indicator dot on pinned or playing tabs */
+.tab-icon-sound-label,
+.tabbrowser-tab[soundplaying] .tab-label {
+    color: var(--paradox-accent) !important;
+}
+
+/* Compact matte URL bar */
+#nav-bar {
+    padding-inline: 6px !important;
+    padding-bottom: 4px !important;
+}
+
+#urlbar-background {
+    background-color: var(--paradox-surface) !important;
+    border: 1px solid var(--paradox-border) !important;
+    border-radius: 8px !important;
+    box-shadow: none !important;
+    transition: border-color 140ms ease !important;
+}
+
+#urlbar[focused="true"] > #urlbar-background,
+#urlbar[open] > #urlbar-background {
+    background-color: var(--paradox-surface) !important;
+    border-color: var(--paradox-accent) !important;
+    outline: none !important;
+    box-shadow: none !important;
+}
+
+#urlbar[open] .urlbarView-row[selected] {
+    background-color: var(--paradox-elevated) !important;
+    color: var(--paradox-text) !important;
+}
+
+#urlbar-input {
+    color: var(--paradox-text) !important;
+}
+
+/* Clean context menus & popups */
+menupopup {
+    --panel-background: var(--paradox-surface) !important;
+    --panel-color: var(--paradox-text) !important;
+    --panel-border-color: var(--paradox-border) !important;
+    --panel-border-radius: 10px !important;
+}
+
+menuitem:hover,
+menu:hover {
+    background-color: var(--paradox-elevated) !important;
+}
+
+/* Hide empty sidebar splitter glare */
+#sidebar-box,
+#sidebar-header {
+    background-color: var(--paradox-bg) !important;
+    border-color: rgba(255, 255, 255, 0.06) !important;
+}

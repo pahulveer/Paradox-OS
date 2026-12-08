@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+REPO="$(cd "$(dirname "$0")/.." && pwd)"
+SRC="$REPO/config/firefox"
+
+find_profile() {
+    for base in "$HOME/.config/mozilla/firefox" "$HOME/.mozilla/firefox"; do
+        [ -d "$base" ] || continue
+        local prof
+        prof="$(find "$base" -maxdepth 1 -type d \( -name '*.default-release' -o -name '*.default' \) | head -n1)"
+        if [ -n "$prof" ]; then
+            printf '%s\n' "$prof"
+            return 0
+        fi
+    done
+    return 1
+}
+
+PROFILE="$(find_profile || true)"
+
+if [ -z "$PROFILE" ]; then
+    echo "No Firefox profile found yet. Initializing default profile..."
+    timeout 4 firefox --headless >/dev/null 2>&1 || true
+    PROFILE="$(find_profile || true)"
+fi
+
+if [ -z "$PROFILE" ]; then
+    echo "Launch Firefox once, close it, then re-run: paradox-firefox-theme"
+    exit 1
+fi
+
+if [ -d "$PROFILE/chrome" ] && [ ! -L "$PROFILE/chrome" ]; then
+    mv "$PROFILE/chrome" "$PROFILE/chrome.bak.$(date +%s)"
+fi
+
+ln -sfn "$SRC/chrome" "$PROFILE/chrome"
+ln -sfn "$SRC/user.js" "$PROFILE/user.js"
+echo "Linked Paradox Void/Bone Firefox theme -> $PROFILE"
