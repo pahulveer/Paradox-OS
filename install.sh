@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [ "$EUID" -eq 0 ]; then
+    echo "Run this script as your regular user (it calls sudo when needed)."
+    exit 1
+fi
+
+REPO="$(cd "$(dirname "$0")" && pwd)"
+TARGET_USER="$USER"
+
+echo "==> [1/7] Enabling Fedora COPR repositories..."
+sudo dnf install -y dnf-plugins-core
+while IFS= read -r copr; do
+    [ -z "$copr" ] && continue
+    sudo dnf copr enable -y "$copr"
+done < "$REPO/manifest/coprs.txt"
+
+echo "==> [2/7] Installing Paradox OS packages..."
+grep -vE '^\s*(#|$)' "$REPO/manifest/packages.txt" | xargs sudo dnf install -y --skip-unavailable
+sudo dnf install -y hyprpolkitagent || sudo dnf install -y polkit-kde || sudo dnf install -y lxqt-policykit || true
+sudo dnf install -y tuigreet || true
+
+echo "==> [3/7] Installing Manrope & Space Grotesk fonts system-wide..."
+sudo mkdir -p /usr/local/share/fonts/paradox
+sudo curl -fLo /usr/local/share/fonts/paradox/Manrope.ttf \
+  "https://raw.githubusercontent.com/google/fonts/main/ofl/manrope/Manrope%5Bwght%5D.ttf"
+sudo curl -fLo /usr/local/share/fonts/paradox/SpaceGrotesk.ttf \
+  "https://raw.githubusercontent.com/google/fonts/main/ofl/spacegrotesk/SpaceGrotesk%5Bwght%5D.ttf"
+sudo fc-cache -fv >/dev/null
+
+echo "==> [4/7] Linking Paradox OS configs & helpers..."
+"$REPO/link.sh"
+mkdir -p "$HOME/.local/bin" "$HOME/.config/paradox"
+ln -sfn "$REPO/bin/paradox-play" "$HOME/.local/bin/paradox-play"
+
+# Refresh qt6ct/qt5ct absolute palette paths for TARGET_USER
+sed -i "s|^color_scheme_path=.*|color_scheme_path=$HOME/.config/qt6ct/colors/paradox-void.conf|" "$REPO/config/qt6ct/qt6ct.conf"
+sed -i "s|^color_scheme_path=.*|color_scheme_path=$HOME/.config/qt5ct/colors/paradox-void.conf|" "$REPO/config/qt5ct/qt5ct.conf"
+
+echo "==> [5/7] Installing PAM lock rule & Plymouth splash..."
+sudo install -Dm644 "$REPO/system/pam.d/paradox-lock" /etc/pam.d/paradox-lock
+sudo mkdir -p /usr/share/plymouth/themes/paradox
+sudo cp -r "$REPO/system/plymouth/paradox/." /usr/share/plymouth/themes/paradox/
+sudo plymouth-set-default-theme paradox -R
+sudo grubby --update-kernel=ALL --args="quiet splash"
+
+echo "==> [6/7] Configuring greetd for user: $TARGET_USER..."
+sed "s/^user = \".*\"/user = \"$TARGET_USER\"/" "$REPO/system/greetd/config.toml" \
+  | sudo tee /etc/greetd/config.toml >/dev/null
+# Keep default_session owned by greetd user
+sudo sed -i '/^\[default_session\]/,/^$/ s/^user = .*/user = "greetd"/' /etc/greetd/config.toml
+
+sudo systemctl disable kmsconvt@tty1.service 2>/dev/null || true
+sudo systemctl disable getty@tty1.service 2>/dev/null || true
+sudo systemctl set-default graphical.target
+sudo systemctl enable greetd.service
+
+echo "==> [7/7] Detecting hardware environment..."
+if systemd-detect-virt -q; then
+    echo "VM detected ($(systemd-detect-virt)): keeping software cursor & VFR defaults."
+else
+    echo "Bare metal detected: ready for hardware cursors, VRR, and live GPU/CPU thermals."
+fi
+
+echo "Paradox OS installation complete. Reboot to launch into Hyprland."

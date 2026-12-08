@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+restore_calm() {
+    hyprctl eval 'hl.config({ misc = { vrr = 0 }, decoration = { blur = { enabled = true } }, animations = { enabled = true } })' >/dev/null 2>&1 || true
+}
+trap restore_calm EXIT
+
+hyprctl eval 'hl.config({ misc = { vrr = 2 }, decoration = { blur = { enabled = false } }, animations = { enabled = false } })' >/dev/null 2>&1 || true
+if command -v gamemoderun >/dev/null 2>&1; then
+    gamemoderun mangohud "$@"
+else
+    mangohud "$@"
+fi
