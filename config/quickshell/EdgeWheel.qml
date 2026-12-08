@@ -36,10 +36,6 @@ PanelWindow {
     readonly property bool isMuted: sinkAudio ? sinkAudio.muted : false
     readonly property int curWsId: Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 1
 
-    readonly property color accentTone: Theme.isLight
-        ? (tuning ? "#284D3C" : "#35634E")
-        : (tuning ? "#A8CCB6" : "#8FB89F")
-
     readonly property real activeNormalizedValue: {
         const id = modes[activeIndex].id;
         if (id === "audio") return Math.max(0.0, Math.min(1.0, volPct / 100.0));
@@ -57,12 +53,23 @@ PanelWindow {
 
     function activeReadout() {
         const id = modes[activeIndex].id;
-        if (id === "audio") return isMuted ? "MUTED" : (volPct + "%");
+        if (id === "audio") return isMuted ? "Muted" : (volPct + "%");
         if (id === "media") return ShellState.mediaTitle;
-        if (id === "windows") return "WS 0" + curWsId + " · " + ShellState.minimizedWindows.length + " MIN";
-        if (id === "display") return ShellState.brightness + "%";
+        if (id === "windows") return "Space 0" + curWsId + " · " + ShellState.minimizedWindows.length + " min";
+        if (id === "display") return ShellState.brightness + "% · " + (ShellState.playMode ? "Calm" : "Focus");
         if (id === "tools") return toolNames[toolSubIdx];
         return ShellState.selectedWorld;
+    }
+
+    function activeHint() {
+        const id = modes[activeIndex].id;
+        if (tuning) return "Scroll to adjust · Click to lock";
+        if (id === "audio") return "Click to tune · Right-click mixer";
+        if (id === "media") return "Click to tune · Right-click play";
+        if (id === "windows") return "Click to tune · Right-click restore";
+        if (id === "display") return "Click to tune · Right-click Calm";
+        if (id === "tools") return "Click to run · Right-click picker";
+        return "Click to tune · Right-click cycle";
     }
 
     function stepValue(delta) {
@@ -100,11 +107,8 @@ PanelWindow {
 
     function triggerPrimary() {
         const id = modes[activeIndex].id;
-        if (id === "tools") {
-            executeTool(toolSubIdx);
-        } else {
-            tuning = !tuning;
-        }
+        if (id === "tools") executeTool(toolSubIdx);
+        else tuning = !tuning;
     }
 
     function triggerSecondary() {
@@ -128,14 +132,10 @@ PanelWindow {
 
     function triggerMiddle() {
         const id = modes[activeIndex].id;
-        if (id === "audio" && sinkAudio) {
-            sinkAudio.muted = !sinkAudio.muted;
-        } else if (id === "media") {
-            Quickshell.execDetached(["playerctl", "play-pause"]);
-        }
+        if (id === "audio" && sinkAudio) sinkAudio.muted = !sinkAudio.muted;
+        else if (id === "media") Quickshell.execDetached(["playerctl", "play-pause"]);
     }
 
-    // Full-height right-anchored PanelWindow
     anchors { top: true; bottom: true; left: true; right: true }
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
@@ -154,7 +154,9 @@ PanelWindow {
         repeat: false
     }
 
-    Component.onCompleted: { if (root.open) keyTrap.forceActiveFocus(); }
+    Component.onCompleted: {
+        if (root.open) keyTrap.forceActiveFocus();
+    }
 
     Connections {
         target: ShellState
@@ -177,17 +179,21 @@ PanelWindow {
     function polarX(r, deg) { return cx + r * Math.cos((180 + deg) * Math.PI / 180); }
     function polarY(r, deg) { return cy + r * Math.sin((180 + deg) * Math.PI / 180); }
 
-    readonly property real rChassis: 252
-    readonly property real rTicks: 240
-    readonly property real rLabels: 212
-    readonly property real rGauge: 188
-    readonly property real rNodes: 146
-    readonly property real rHub: 96
+    readonly property real rOuter: 184
+    readonly property real rGauge: 170
+    readonly property real rNodes: 128
 
-    // Empty space click dismiss
-    MouseArea {
+    // Soft ambient backdrop + click-outside dismiss
+    Rectangle {
         anchors.fill: parent
-        onClicked: { root.tuning = false; ShellState.closeWheel(); }
+        color: Theme.isLight ? "#1410211D" : "#2608120F"
+        opacity: root.open ? 1.0 : 0.0
+        Behavior on opacity { NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
+
+        MouseArea {
+            anchors.fill: parent
+            onClicked: { root.tuning = false; ShellState.closeWheel(); }
+        }
     }
 
     Item {
@@ -200,7 +206,6 @@ PanelWindow {
         Keys.onSpacePressed: root.triggerPrimary()
     }
 
-    // Single notch-accumulating WheelHandler across the Crown panel
     WheelHandler {
         onWheel: (wheel) => {
             root.wheelAccum += wheel.angleDelta.y;
@@ -221,23 +226,22 @@ PanelWindow {
             opacity: root.open ? 1.0 : 0.0
 
             transform: Translate {
-                x: root.open ? 0 : 42
-                Behavior on x { NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
+                x: root.open ? 0 : 36
+                Behavior on x { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
             }
             Behavior on opacity { NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
 
-            // 1. R_chassis = 252: Outer 1px hairline arc + matte backdrop disc
+            // Outer calm glass dial
             Rectangle {
-                x: root.cx - root.rChassis
-                y: root.cy - root.rChassis
-                width: root.rChassis * 2
-                height: root.rChassis * 2
-                radius: root.rChassis
-                color: Theme.isLight ? "#E6E8E5DC" : "#E6121815"
+                x: root.cx - root.rOuter
+                y: root.cy - root.rOuter
+                width: root.rOuter * 2
+                height: root.rOuter * 2
+                radius: root.rOuter
+                color: Theme.bgDockGlass
                 border.width: 1
                 border.color: Theme.borderHairline
 
-                // Absorb clicks inside the chassis disc so empty-backdrop dismiss doesn't fire
                 MouseArea {
                     anchors.fill: parent
                     acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
@@ -248,120 +252,74 @@ PanelWindow {
                 }
             }
 
-            // 2. R_ticks = 240: 37 ticks spanning -90..+90 in 5 deg increments
+            // Whisper-quiet fine radial ticks (25 ticks across -72..+72 deg)
             Repeater {
-                model: 37
+                model: 25
                 delegate: Rectangle {
                     required property int index
-                    readonly property real deg: -90 + index * 5
-                    readonly property bool isMajor: index % 3 === 0
-                    readonly property real tickLen: isMajor ? 12 : 5
-                    readonly property real tickThick: isMajor ? 1.5 : 1
-                    width: tickLen
-                    height: tickThick
-                    x: root.polarX(root.rTicks - tickLen / 2, deg) - width / 2
-                    y: root.polarY(root.rTicks - tickLen / 2, deg) - height / 2
+                    readonly property real deg: -72 + index * 6
+                    readonly property bool isMajor: index % 4 === 0
+                    width: isMajor ? 7 : 3
+                    height: 1
+                    x: root.polarX(root.rOuter - 8 - width / 2, deg) - width / 2
+                    y: root.polarY(root.rOuter - 8 - width / 2, deg) - 0.5
                     rotation: deg
-                    color: isMajor ? Theme.textMuted : Theme.borderSubtle
+                    color: isMajor ? Theme.textDim : Theme.borderHairline
                 }
             }
 
-            // 3. R_labels = 212: Degree indices
-            Repeater {
-                model: [
-                    { deg: -60, label: "-60°" },
-                    { deg: -30, label: "-30°" },
-                    { deg:   0, label: "00°" },
-                    { deg:  30, label: "+30°" },
-                    { deg:  60, label: "+60°" }
-                ]
-                delegate: Text {
-                    required property var modelData
-                    x: root.polarX(root.rLabels, modelData.deg) - implicitWidth / 2
-                    y: root.polarY(root.rLabels, modelData.deg) - implicitHeight / 2
-                    text: modelData.label
-                    textFormat: Text.PlainText
-                    color: modelData.deg === 0 ? root.accentTone : Theme.textDim
-                    font.family: Theme.fontMono
-                    font.pixelSize: 9
-                    renderType: Text.NativeRendering
-                }
-            }
-
-            // 4. R_gauge = 188: Precision QtQuick.Shapes 120-deg arc gauge
+            // Smooth thin arc gauge
             Shape {
                 anchors.fill: parent
 
                 ShapePath {
                     fillColor: "transparent"
                     strokeColor: Theme.borderHairline
-                    strokeWidth: 3
-                    capStyle: ShapePath.FlatCap
+                    strokeWidth: 2
+                    capStyle: ShapePath.RoundCap
                     PathAngleArc {
                         centerX: root.cx
                         centerY: root.cy
                         radiusX: root.rGauge
                         radiusY: root.rGauge
-                        startAngle: 120
-                        sweepAngle: 120
+                        startAngle: 124
+                        sweepAngle: 112
                     }
                 }
 
                 ShapePath {
                     fillColor: "transparent"
-                    strokeColor: root.accentTone
-                    strokeWidth: 3
-                    capStyle: ShapePath.FlatCap
+                    strokeColor: root.tuning ? Theme.accent : Theme.textSecondary
+                    strokeWidth: 2.5
+                    capStyle: ShapePath.RoundCap
                     PathAngleArc {
                         centerX: root.cx
                         centerY: root.cy
                         radiusX: root.rGauge
                         radiusY: root.rGauge
-                        startAngle: 120
-                        sweepAngle: 120 * root.activeNormalizedValue
+                        startAngle: 124
+                        sweepAngle: 112 * root.activeNormalizedValue
                     }
                 }
             }
 
-            // 5. R_hub = 96: Inner concentric hairline ring + rotating cross-reticle + 12 micro-dots
+            // Inner subtle ring
             Rectangle {
-                x: root.cx - root.rHub
-                y: root.cy - root.rHub
-                width: root.rHub * 2
-                height: root.rHub * 2
-                radius: root.rHub
+                x: root.cx - 84
+                y: root.cy - 84
+                width: 168
+                height: 168
+                radius: 84
                 color: "transparent"
                 border.width: 1
                 border.color: Theme.borderHairline
             }
 
-            Item {
-                x: root.cx
-                y: root.cy
-                rotation: -root.activeIndex * 30
-                Behavior on rotation { NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
-
-                Rectangle { x: -34; y: -0.5; width: 68; height: 1; color: Theme.borderSubtle }
-                Rectangle { x: -0.5; y: -34; width: 1; height: 68; color: Theme.borderSubtle }
-            }
-
-            Repeater {
-                model: 12
-                delegate: Rectangle {
-                    required property int index
-                    readonly property real deg: -82.5 + index * 15
-                    width: 2; height: 2; radius: 1
-                    x: root.polarX(root.rHub - 8, deg) - 1
-                    y: root.polarY(root.rHub - 8, deg) - 1
-                    color: Theme.textDim
-                }
-            }
-
-            // 6. R_nodes = 146: 6 geometric diamond detent nodes with wrapped symmetric offset
+            // 6 Circular Pill Nodes (matching Bar.qml workspace pills)
             Repeater {
                 model: root.modes
-                delegate: Item {
-                    id: nodeWrap
+                delegate: Rectangle {
+                    id: pillNode
                     required property var modelData
                     required property int index
                     readonly property int diff: ((index - root.activeIndex + 9) % 6) - 3
@@ -369,48 +327,26 @@ PanelWindow {
                     property real nodeDeg: diff * 26
                     Behavior on nodeDeg { NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
 
-                    width: 34
-                    height: 34
+                    width: isSel ? 34 : 26
+                    height: isSel ? 34 : 26
+                    radius: width / 2
                     x: root.polarX(root.rNodes, nodeDeg) - width / 2
                     y: root.polarY(root.rNodes, nodeDeg) - height / 2
                     opacity: Math.abs(diff) >= 3 ? 0.0 : 1.0
                     Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
 
-                    // Outer active reticle frame + corner ticks
-                    Rectangle {
-                        visible: nodeWrap.isSel
-                        anchors.centerIn: parent
-                        width: 28; height: 28
-                        rotation: 45
-                        color: "transparent"
-                        border.width: 1
-                        border.color: root.accentTone
-                    }
-                    Rectangle { visible: nodeWrap.isSel; x: 1; y: 1; width: 5; height: 1; color: root.accentTone }
-                    Rectangle { visible: nodeWrap.isSel; x: 1; y: 1; width: 1; height: 5; color: root.accentTone }
-                    Rectangle { visible: nodeWrap.isSel; x: parent.width - 6; y: parent.height - 2; width: 5; height: 1; color: root.accentTone }
-                    Rectangle { visible: nodeWrap.isSel; x: parent.width - 2; y: parent.height - 6; width: 1; height: 5; color: root.accentTone }
+                    color: isSel ? (root.tuning ? Theme.accent : Theme.surfaceChalkBright) : Theme.bgTile
+                    border.width: 1
+                    border.color: isSel ? Theme.accent : Theme.borderHairline
 
-                    // Core rotated geometric diamond
-                    Rectangle {
-                        anchors.centerIn: parent
-                        width: nodeWrap.isSel ? 22 : 18
-                        height: nodeWrap.isSel ? 22 : 18
-                        rotation: 45
-                        color: nodeWrap.isSel ? root.accentTone : (Theme.isLight ? "#E8E5DC" : "#121815")
-                        border.width: 1
-                        border.color: nodeWrap.isSel ? root.accentTone : Theme.borderSubtle
-                    }
-
-                    // Unrotated monospace index
                     Text {
                         anchors.centerIn: parent
-                        text: nodeWrap.modelData.num
+                        text: pillNode.modelData.num
                         textFormat: Text.PlainText
-                        color: nodeWrap.isSel ? (Theme.isLight ? "#F3F1EB" : "#0F1412") : Theme.textMuted
+                        color: pillNode.isSel ? Theme.textOnChalk : Theme.textMuted
                         font.family: Theme.fontMono
-                        font.pixelSize: nodeWrap.isSel ? 10 : 9
-                        font.weight: Font.DemiBold
+                        font.pixelSize: pillNode.isSel ? 11 : 9
+                        font.weight: pillNode.isSel ? Font.DemiBold : Font.Medium
                         renderType: Text.NativeRendering
                     }
 
@@ -420,15 +356,15 @@ PanelWindow {
                         cursorShape: Qt.PointingHandCursor
                         onClicked: (mouse) => {
                             if (mouse.button === Qt.RightButton) {
-                                root.activeIndex = nodeWrap.index;
+                                root.activeIndex = pillNode.index;
                                 root.triggerSecondary();
                             } else if (mouse.button === Qt.MiddleButton) {
-                                root.activeIndex = nodeWrap.index;
+                                root.activeIndex = pillNode.index;
                                 root.triggerMiddle();
-                            } else if (nodeWrap.isSel) {
+                            } else if (pillNode.isSel) {
                                 root.triggerPrimary();
                             } else {
-                                root.activeIndex = nodeWrap.index;
+                                root.activeIndex = pillNode.index;
                                 root.tuning = false;
                             }
                         }
@@ -436,104 +372,62 @@ PanelWindow {
                 }
             }
 
-            // 7. Vector Leader Bridge (1px horizontal line + diamond joint connecting 00 deg reticle to HUD card)
-            readonly property real hudRightEdge: root.polarX(root.rChassis, 0) - 24
-            readonly property real reticleLeftEdge: root.polarX(root.rNodes, 0) - 20
-
+            // Whisper-quiet hairline connector to HUD card
+            readonly property real hudRightEdge: root.polarX(root.rOuter, 0) - 18
             Rectangle {
                 x: hudRightEdge
                 y: root.cy - 0.5
-                width: Math.max(8, reticleLeftEdge - hudRightEdge)
+                width: 18
                 height: 1
-                color: root.accentTone
+                color: root.tuning ? Theme.accent : Theme.borderSubtle
             }
 
+            // Paradox Glass HUD Card (matching DesktopHome / Launcher cards)
             Rectangle {
-                x: reticleLeftEdge - 3
-                y: root.cy - 3
-                width: 6
-                height: 6
-                rotation: 45
-                color: root.accentTone
-            }
-
-            // 8. Chamfered Architectural HUD Card (256x148)
-            Item {
                 id: hudCard
-                width: 256
-                height: 148
+                width: 224
+                height: 112
                 x: hudRightEdge - width
                 y: root.cy - height / 2
-
-                Shape {
-                    anchors.fill: parent
-
-                    ShapePath {
-                        fillColor: Theme.isLight ? "#F0E8E5DC" : "#F0121815"
-                        strokeColor: root.tuning ? root.accentTone : Theme.borderSubtle
-                        strokeWidth: 1
-                        startX: 12; startY: 0
-                        PathLine { x: 254; y: 0 }
-                        PathLine { x: 256; y: 2 }
-                        PathLine { x: 256; y: 136 }
-                        PathLine { x: 244; y: 148 }
-                        PathLine { x: 2; y: 148 }
-                        PathLine { x: 0; y: 146 }
-                        PathLine { x: 0; y: 12 }
-                        PathLine { x: 12; y: 0 }
-                    }
-                }
-
-                // 4 tiny 8px L-shaped corner registration brackets (illuminate in TUNE mode)
-                readonly property color bracketCol: root.tuning ? root.accentTone : Theme.borderSubtle
-                Rectangle { x: 13; y: 3; width: 8; height: 1; color: hudCard.bracketCol }
-                Rectangle { x: 3; y: 13; width: 1; height: 8; color: hudCard.bracketCol }
-                Rectangle { x: hudCard.width - 11; y: 3; width: 8; height: 1; color: hudCard.bracketCol }
-                Rectangle { x: hudCard.width - 4; y: 3; width: 1; height: 8; color: hudCard.bracketCol }
-                Rectangle { x: 3; y: hudCard.height - 4; width: 8; height: 1; color: hudCard.bracketCol }
-                Rectangle { x: 3; y: hudCard.height - 11; width: 1; height: 8; color: hudCard.bracketCol }
-                Rectangle { x: hudCard.width - 21; y: hudCard.height - 4; width: 8; height: 1; color: hudCard.bracketCol }
-                Rectangle { x: hudCard.width - 4; y: hudCard.height - 21; width: 1; height: 8; color: hudCard.bracketCol }
+                radius: Theme.cardRadius
+                color: Theme.bgPanelGlass
+                border.width: 1
+                border.color: root.tuning ? Theme.accent : Theme.borderHairline
 
                 ColumnLayout {
                     anchors.fill: parent
                     anchors.margins: 16
-                    spacing: 8
+                    spacing: 6
 
-                    // Top strip: 01 // AUDIO + [BROWSE] / [TUNE]
                     RowLayout {
                         Layout.fillWidth: true
+                        spacing: 6
+                        Rectangle {
+                            width: 6; height: 6; radius: 3
+                            color: root.tuning ? Theme.accent : Theme.textMuted
+                        }
                         Text {
-                            text: root.modes[root.activeIndex].num + " // " + root.modes[root.activeIndex].label
+                            text: root.modes[root.activeIndex].num + " · " + root.modes[root.activeIndex].label
                             textFormat: Text.PlainText
-                            color: root.accentTone
+                            color: root.tuning ? Theme.accent : Theme.textMuted
                             font.family: Theme.fontMono
                             font.pixelSize: 10
-                            font.letterSpacing: 1.0
+                            font.letterSpacing: 1.1
                             renderType: Text.NativeRendering
                         }
                         Item { Layout.fillWidth: true }
-                        Rectangle {
-                            width: badgeTxt.implicitWidth + 10
-                            height: 18
-                            color: root.tuning ? root.accentTone : "transparent"
-                            border.width: 1
-                            border.color: root.tuning ? root.accentTone : Theme.borderSubtle
-                            Text {
-                                id: badgeTxt
-                                anchors.centerIn: parent
-                                text: root.tuning ? "[TUNE]" : "[BROWSE]"
-                                textFormat: Text.PlainText
-                                color: root.tuning ? (Theme.isLight ? "#F3F1EB" : "#0F1412") : Theme.textMuted
-                                font.family: Theme.fontMono
-                                font.pixelSize: 9
-                                font.weight: Font.DemiBold
-                                renderType: Text.NativeRendering
-                            }
+                        Text {
+                            visible: root.tuning
+                            text: "TUNING"
+                            textFormat: Text.PlainText
+                            color: Theme.accent
+                            font.family: Theme.fontMono
+                            font.pixelSize: 9
+                            font.letterSpacing: 0.8
+                            renderType: Text.NativeRendering
                         }
                     }
 
-                    // Middle readout: Space Grotesk primary metric + 20-segment bar meter
                     Text {
                         Layout.fillWidth: true
                         text: root.activeReadout()
@@ -542,39 +436,33 @@ PanelWindow {
                         color: Theme.textBone
                         font.family: Theme.fontDisplay
                         font.pixelSize: 20
-                        font.weight: Font.DemiBold
+                        font.weight: Font.Medium
                         renderType: Text.NativeRendering
                     }
 
-                    Row {
+                    // Sleek 3px progress bar
+                    Rectangle {
                         Layout.fillWidth: true
-                        spacing: 3
-                        Repeater {
-                            model: 20
-                            delegate: Rectangle {
-                                required property int index
-                                readonly property bool filled: (index + 1) / 20.0 <= root.activeNormalizedValue + 0.01
-                                width: 6
-                                height: 10
-                                color: filled ? root.accentTone : Theme.borderHairline
-                            }
+                        Layout.preferredHeight: 3
+                        radius: 1.5
+                        color: Theme.borderHairline
+
+                        Rectangle {
+                            width: parent.width * root.activeNormalizedValue
+                            height: parent.height
+                            radius: 1.5
+                            color: root.tuning ? Theme.accent : Theme.textSecondary
                         }
                     }
 
-                    Item { Layout.fillHeight: true }
-
-                    // Bottom micro-legend
                     Text {
                         Layout.fillWidth: true
-                        text: root.tuning
-                            ? "SCROLL ADJUST · CLICK LOCK OFF · ESC CLOSE"
-                            : "SCROLL MODE · CLICK TUNE · R-CLICK ACTION"
+                        text: root.activeHint()
                         textFormat: Text.PlainText
                         elide: Text.ElideRight
                         color: Theme.textDim
-                        font.family: Theme.fontMono
-                        font.pixelSize: 8
-                        font.letterSpacing: 0.2
+                        font.family: Theme.fontUI
+                        font.pixelSize: 10
                         renderType: Text.NativeRendering
                     }
                 }
