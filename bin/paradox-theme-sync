@@ -35,3 +35,6 @@ else
 fi
 
 pkill -USR1 -x nvim 2>/dev/null || true
+
+# Live-sync Hyprland borders & hyprbars titlebars
+hyprctl reload >/dev/null 2>&1 || true

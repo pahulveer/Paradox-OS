@@ -175,7 +175,108 @@ hl.bind("SUPER + SHIFT + F", hl.dsp.exec_cmd(PARADOX_BIN .. "/paradox-winctl ful
 hl.bind("SUPER + Escape", hl.dsp.exec_cmd(PARADOX_BIN .. "/paradox-winctl unfullscreen"))
 hl.bind("SUPER + Q", hl.dsp.window.close())
 
--- Auto-load locally compiled hyprbars plugin
+
+-- Paradox OS Windows 11 Window Mode & Hyprbars (Moss-Dark / Chalk-Light Sync)
+local HOME = os.getenv("HOME")
+local WINCTL = HOME .. "/.local/bin/paradox-winctl"
+
+-- Auto-load hyprbars on boot (supports both direct .so build and hyprpm)
 hl.on("hyprland.start", function()
-    hl.exec_cmd("hyprctl plugin load " .. os.getenv("HOME") .. "/.local/lib/hyprland/hyprbars.so && hyprctl reload")
+    hl.exec_cmd("sh -c 'if [ -f \"$HOME/.local/lib/hyprland/hyprbars.so\" ]; then hyprctl plugin load \"$HOME/.local/lib/hyprland/hyprbars.so\"; else hyprpm reload; fi; hyprctl reload'")
 end)
+
+local function paradox_is_light()
+    local f = io.open(HOME .. "/.config/paradox/theme-mode", "r")
+    if not f then return false end
+    local line = f:read("*l") or ""
+    f:close()
+    return line:match("light") ~= nil
+end
+
+local p = paradox_is_light() and {
+    bar_bg          = "rgb(e8e5dc)",
+    bar_fg          = "rgb(141917)",
+    border_active   = "rgb(35634e)",
+    border_inactive = "rgb(ccc7ba)",
+    close_bg        = "rgb(b34c3b)",
+    close_fg        = "rgb(f3f1eb)",
+    max_bg          = "rgb(35634e)",
+    max_fg          = "rgb(f3f1eb)",
+    min_bg          = "rgb(d6d1c4)",
+    min_fg          = "rgb(141917)",
+} or {
+    bar_bg          = "rgb(151c19)",
+    bar_fg          = "rgb(eceae4)",
+    border_active   = "rgb(8fb89f)",
+    border_inactive = "rgb(25302b)",
+    close_bg        = "rgb(d47a6a)",
+    close_fg        = "rgb(0f1412)",
+    max_bg          = "rgb(8fb89f)",
+    max_fg          = "rgb(0f1412)",
+    min_bg          = "rgb(25302b)",
+    min_fg          = "rgb(eceae4)",
+}
+
+-- Windows 11 floating-by-default behavior (press SUPER + T anytime to snap/tile)
+hl.window_rule({
+    name = "paradox-win11-float",
+    match = { class = "^(.*)$" },
+    float = true,
+})
+
+hl.config({
+    general = {
+        border_size = 1,
+        ["col.active_border"] = p.border_active,
+        ["col.inactive_border"] = p.border_inactive,
+        resize_on_border = true,
+        extend_border_grab_area = 20,
+        hover_icon_on_border = true,
+    },
+})
+
+if hl.plugin and hl.plugin.hyprbars then
+    hl.config({
+        plugin = {
+            hyprbars = {
+                enabled = true,
+                bar_height = 30,
+                bar_color = p.bar_bg,
+                ["col.text"] = p.bar_fg,
+                bar_text_size = 10,
+                bar_text_font = "Manrope",
+                bar_text_align = "left",
+                bar_part_of_window = true,
+                bar_precedence_over_border = true,
+                bar_padding = 12,
+                bar_button_padding = 8,
+                on_double_click = WINCTL .. " expand",
+            },
+        },
+    })
+end
+
+-- Buttons register right-to-left in the top-right corner: [ – ] [ □ ] [ × ]
+if hl.plugin and hl.plugin.hyprbars then
+    hl.plugin.hyprbars.add_button({
+        bg_color = p.close_bg,
+        fg_color = p.close_fg,
+        size = 16,
+        icon = "×",
+        action = WINCTL .. " close",
+    })
+    hl.plugin.hyprbars.add_button({
+        bg_color = p.max_bg,
+        fg_color = p.max_fg,
+        size = 16,
+        icon = "□",
+        action = WINCTL .. " expand",
+    })
+    hl.plugin.hyprbars.add_button({
+        bg_color = p.min_bg,
+        fg_color = p.min_fg,
+        size = 16,
+        icon = "–",
+        action = WINCTL .. " minimize",
+    })
+end
