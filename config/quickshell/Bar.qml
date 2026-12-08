@@ -378,12 +378,17 @@ Item {
 
                             Layout.alignment: Qt.AlignHCenter
                             width: 24
-                            height: active ? 32 : 22
+                            height: 32
                             radius: 12
                             color: active
                                 ? Theme.accentCoral
                                 : (wsMouse.containsMouse ? Theme.bgTileHover : Theme.bgTile)
-                            Behavior on height { NumberAnimation { duration: Theme.animFast; easing.type: Easing.OutCubic } }
+                            transform: Scale {
+                                origin.x: 12
+                                origin.y: 16
+                                yScale: wsPill.active ? 1.0 : 0.6875
+                                Behavior on yScale { NumberAnimation { duration: Theme.animFast; easing.type: Easing.OutCubic } }
+                            }
                             Behavior on color { ColorAnimation { duration: Theme.animFast } }
 
                             Text {

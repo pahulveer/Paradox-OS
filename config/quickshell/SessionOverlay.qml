@@ -16,13 +16,6 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: ShellState.sessionOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
-    IpcHandler {
-        target: "session"
-        function toggle(): void { ShellState.toggleSession(); }
-        function close(): void { ShellState.closeSession(); }
-        function select(s: string): void { ShellState.sessionSelection = s; }
-    }
-
     // Cancel gets primary safe focus when confirmation card is open (per PDF critique: "Cancel focused")
     property int focusedAction: 0 // 0=Lock, 1=Suspend, 2=Restart, 3=Shutdown
     property bool cancelFocused: true

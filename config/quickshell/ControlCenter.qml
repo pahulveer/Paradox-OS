@@ -25,12 +25,6 @@ PanelWindow {
         objects: [Pipewire.defaultAudioSink]
     }
 
-    IpcHandler {
-        target: "controlcenter"
-        function toggle(): void { ShellState.toggleControl(); }
-        function close(): void { ShellState.closeControl(); }
-    }
-
     onOpenChanged: {
         if (root.open) {
             ShellState.refreshTelemetry();

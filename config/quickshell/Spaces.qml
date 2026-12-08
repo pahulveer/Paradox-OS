@@ -17,12 +17,6 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: ShellState.spacesOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
-    IpcHandler {
-        target: "spaces"
-        function toggle(): void { ShellState.toggleSpaces(); }
-        function close(): void { ShellState.closeSpaces(); }
-    }
-
     readonly property int activeWsId: Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 1
     property int moveTargetWindowIdx: -1
 

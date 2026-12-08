@@ -12,8 +12,12 @@ hl.config({
     debug = {
         vfr = true,
     },
-    -- Wayland lockscreen crash safety
+    -- Paradox OS — Snappy Bezier Curves & Rendering Optimization
     misc = {
+        disable_hyprland_logo = true,
+        disable_splash_rendering = true,
+        animate_manual_resizes = false,
+        animate_mouse_windowdragging = false,
         disable_hyprland_guiutils_check = true,
         allow_session_lock_restore = true,
     },
@@ -24,15 +28,28 @@ hl.config({
     },
     decoration = {
         rounding = 16,
+        shadow = { enabled = false },
         blur = {
-            enabled = true,
-            size = 8,
+            enabled = false,
             passes = 2,
-            noise = 0.03,
-            contrast = 1.06,
-            brightness = 0.94,
-            vibrancy = 0.2,
+            size = 5,
             new_optimizations = true,
+        },
+    },
+    animations = {
+        enabled = true,
+        bezier = {
+            "paradoxSnap, 0.22, 1.0, 0.36, 1.0",
+            "paradoxGlide, 0.16, 1.0, 0.30, 1.0",
+            "paradoxOut, 0.33, 1.0, 0.68, 1.0",
+        },
+        animation = {
+            "windows, 1, 3.2, paradoxSnap, popin 88%",
+            "windowsOut, 1, 2.4, paradoxOut, popin 92%",
+            "border, 1, 3, default",
+            "fade, 1, 2.5, paradoxGlide",
+            "workspaces, 1, 3.2, paradoxGlide, slide",
+            "layers, 1, 2.6, paradoxSnap, fade",
         },
     },
 })

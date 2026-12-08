@@ -17,13 +17,6 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: ShellState.settingsOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
-    IpcHandler {
-        target: "settings"
-        function toggle(): void { ShellState.toggleSettings(""); }
-        function open(cat: string): void { ShellState.openSettings(cat); }
-        function close(): void { ShellState.closeSettings(); }
-    }
-
     readonly property var categories: [
         "Overview",
         "Appearance",
