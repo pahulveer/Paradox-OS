@@ -40,6 +40,7 @@ ln -sfn "$REPO/bin/paradox-vscode-theme" "$HOME/.local/bin/paradox-vscode-theme"
 "$REPO/bin/paradox-vscode-theme" || true
 ln -sfn "$REPO/bin/paradox-theme-sync" "$HOME/.local/bin/paradox-theme-sync"
 "$REPO/bin/paradox-theme-sync" dark || true
+ln -sfn "$REPO/bin/paradox-winctl" "$HOME/.local/bin/paradox-winctl"
 
 # Refresh qt6ct/qt5ct absolute palette paths for TARGET_USER
 sed -i "s|^color_scheme_path=.*|color_scheme_path=$HOME/.config/qt6ct/colors/paradox-void.conf|" "$REPO/config/qt6ct/qt6ct.conf"
