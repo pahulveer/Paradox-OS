@@ -36,6 +36,7 @@ Singleton {
         Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/paradox-theme-sync", isLightTheme ? "light" : "dark"]);
     }
     property alias accentId: prefsAdapter.accentId             // "pistachio" | "terracotta" | "mist" | "orchid" | "chalk"
+    property string selectedWorld: "Moss"
     property alias scalePreset: prefsAdapter.scalePreset       // "compact" | "comfortable" | "spacious"
     property alias cornerRadius: prefsAdapter.cornerRadius     // 8 | 12 | 16 | 24
     property alias reduceMotion: prefsAdapter.reduceMotion
@@ -83,7 +84,21 @@ Singleton {
     property var clientsList: []
 
     // --- Hyprland Active & Minimized Windows (event-driven) ---
+    readonly property string winctlBin: Quickshell.env("HOME") + "/.local/bin/paradox-winctl"
     readonly property var activeToplevel: Hyprland.activeToplevel || null
+
+    readonly property var activeWindow: {
+        const t = activeToplevel;
+        if (!t) return null;
+        const cls = (t.lastIpcObject && t.lastIpcObject.class) ? t.lastIpcObject.class : "";
+        const fs = (t.lastIpcObject && t.lastIpcObject.fullscreen) ? t.lastIpcObject.fullscreen : 0;
+        return {
+            address: t.address || "",
+            title: t.title || cls || "Window",
+            appClass: cls || t.title || "Window",
+            maximized: fs === 1 || fs === 2
+        };
+    }
 
     readonly property var minimizedWindows: {
         if (!Hyprland.toplevels || !Hyprland.toplevels.values) return [];
@@ -92,50 +107,60 @@ Singleton {
         for (let i = 0; i < vals.length; i++) {
             const t = vals[i];
             if (t && t.workspace && t.workspace.name === "special:minimized") {
-                out.push(t);
+                const cls = (t.lastIpcObject && t.lastIpcObject.class) ? t.lastIpcObject.class : "";
+                out.push({
+                    address: "" + (t.address || ""),
+                    title: t.title || cls || "App",
+                    appClass: cls || t.title || "App",
+                    workspaceName: t.workspace.name
+                });
             }
         }
+        out.sort((a, b) => a.address.localeCompare(b.address));
         return out;
     }
 
-    readonly property var leftMinimized: {
+    readonly property var leftMinimizedAll: {
         const m = minimizedWindows;
         const out = [];
         for (let i = 0; i < m.length; i += 2) out.push(m[i]);
         return out;
     }
-
-    readonly property var rightMinimized: {
+    readonly property var rightMinimizedAll: {
         const m = minimizedWindows;
         const out = [];
         for (let i = 1; i < m.length; i += 2) out.push(m[i]);
         return out;
     }
+    readonly property var leftMinimized: leftMinimizedAll.slice(0, 3)
+    readonly property var rightMinimized: rightMinimizedAll.slice(0, 3)
+    readonly property int leftMinimizedOverflow: Math.max(0, leftMinimizedAll.length - 3)
+    readonly property int rightMinimizedOverflow: Math.max(0, rightMinimizedAll.length - 3)
 
     function minimizeActiveWindow() {
-        Hyprland.dispatch("movetoworkspacesilent special:minimized");
+        Quickshell.execDetached([winctlBin, "minimize"]);
     }
 
     function restoreWindow(addr) {
         if (!addr) return;
-        const clean = ("" + addr).replace(/^0x/, "");
-        const wsId = Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 1;
-        Hyprland.dispatch("movetoworkspace " + wsId + ",address:0x" + clean);
-        Hyprland.dispatch("focuswindow address:0x" + clean);
+        Quickshell.execDetached([winctlBin, "restore", "" + addr]);
+    }
+
+    function restoreLastMinimized() {
+        Quickshell.execDetached([winctlBin, "restore-last"]);
     }
 
     function closeWindow(addr) {
         if (!addr) return;
-        const clean = ("" + addr).replace(/^0x/, "");
-        Hyprland.dispatch("closewindow address:0x" + clean);
+        Quickshell.execDetached([winctlBin, "close", "" + addr]);
     }
 
     function toggleMaximizeActive() {
-        Hyprland.dispatch("fullscreen 1");
+        Quickshell.execDetached([winctlBin, "expand"]);
     }
 
     function closeActiveWindow() {
-        Hyprland.dispatch("killactive");
+        Quickshell.execDetached([winctlBin, "close"]);
     }
     property var recentFiles: []
     property var clipboardItems: []
@@ -569,7 +594,7 @@ Singleton {
     }
 
     Timer {
-        interval: 3000
+        interval: 2000
         running: true
         repeat: true
         onTriggered: root.refreshTelemetry()

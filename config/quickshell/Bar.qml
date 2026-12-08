@@ -72,15 +72,15 @@ Item {
                 }
             }
 
-            // Left-Center: Active Window Capsule & Geometric Controls (-, □, ×)
+            // Left-Center: Active Window Capsule & Geometric Controls (–, □, ×)
             Rectangle {
                 id: activeWinPill
-                visible: ShellState.activeToplevel !== null
+                visible: ShellState.activeWindow !== null
                 anchors.left: brandTxt.right
                 anchors.leftMargin: 14
                 anchors.verticalCenter: parent.verticalCenter
                 height: 30
-                width: Math.min(240, activeWinRow.implicitWidth + 18)
+                width: Math.min(236, activeWinRow.implicitWidth + 16)
                 radius: 15
                 color: Theme.bgDockGlass
                 border.width: 1
@@ -91,16 +91,12 @@ Item {
                     anchors.fill: parent
                     anchors.leftMargin: 10
                     anchors.rightMargin: 6
-                    spacing: 6
+                    spacing: 5
 
                     Text {
                         Layout.fillWidth: true
-                        Layout.maximumWidth: 140
-                        text: {
-                            const t = ShellState.activeToplevel;
-                            if (!t) return "";
-                            return (t.title && t.title.length > 0) ? t.title : ((t.lastIpcObject && t.lastIpcObject.class) || "Window");
-                        }
+                        Layout.maximumWidth: 132
+                        text: ShellState.activeWindow ? ShellState.activeWindow.appClass : ""
                         textFormat: Text.PlainText
                         elide: Text.ElideRight
                         color: Theme.textBone
@@ -119,6 +115,7 @@ Item {
                         Text {
                             anchors.centerIn: parent
                             text: "–"
+                            textFormat: Text.PlainText
                             color: minBtnMouse.containsMouse ? Theme.textBone : Theme.textMuted
                             font.family: Theme.fontMono
                             font.pixelSize: 12
@@ -133,16 +130,20 @@ Item {
                         }
                     }
 
-                    // Expand / Maximize (□)
+                    // Expand / Restore (□)
                     Rectangle {
                         Layout.preferredWidth: 20
                         Layout.preferredHeight: 20
                         radius: 10
-                        color: maxBtnMouse.containsMouse ? Theme.bgTileHover : "transparent"
+                        readonly property bool isMax: ShellState.activeWindow !== null && ShellState.activeWindow.maximized
+                        color: isMax ? Theme.bgTileAlt : (maxBtnMouse.containsMouse ? Theme.bgTileHover : "transparent")
+                        border.width: isMax ? 1 : 0
+                        border.color: isMax ? Theme.accent : "transparent"
                         Text {
                             anchors.centerIn: parent
                             text: "□"
-                            color: maxBtnMouse.containsMouse ? Theme.textBone : Theme.textMuted
+                            textFormat: Text.PlainText
+                            color: (parent.isMax || maxBtnMouse.containsMouse) ? Theme.accent : Theme.textMuted
                             font.family: Theme.fontMono
                             font.pixelSize: 11
                             renderType: Text.NativeRendering
@@ -161,11 +162,13 @@ Item {
                         Layout.preferredWidth: 20
                         Layout.preferredHeight: 20
                         radius: 10
-                        color: closeBtnMouse.containsMouse ? Theme.accentCoralSoft : "transparent"
+                        readonly property color dangerCol: Theme.isLight ? "#B34C3B" : "#D47A6A"
+                        color: closeBtnMouse.containsMouse ? (Theme.isLight ? "#22B34C3B" : "#28D47A6A") : "transparent"
                         Text {
                             anchors.centerIn: parent
                             text: "×"
-                            color: closeBtnMouse.containsMouse ? Theme.accentCoral : Theme.textMuted
+                            textFormat: Text.PlainText
+                            color: closeBtnMouse.containsMouse ? parent.dangerCol : Theme.textMuted
                             font.family: Theme.fontMono
                             font.pixelSize: 13
                             renderType: Text.NativeRendering
@@ -186,33 +189,63 @@ Item {
                 anchors.right: clockPill.left
                 anchors.rightMargin: 8
                 anchors.verticalCenter: clockPill.verticalCenter
-                spacing: 6
+                spacing: 5
                 visible: ShellState.leftMinimized.length > 0
+
+                Rectangle {
+                    visible: ShellState.leftMinimizedOverflow > 0
+                    height: 26
+                    width: leftOverTxt.implicitWidth + 12
+                    radius: 13
+                    color: Theme.bgDockGlass
+                    border.width: 1
+                    border.color: Theme.borderHairline
+                    Text {
+                        id: leftOverTxt
+                        anchors.centerIn: parent
+                        text: "+" + ShellState.leftMinimizedOverflow
+                        textFormat: Text.PlainText
+                        color: Theme.textMuted
+                        font.family: Theme.fontMono
+                        font.pixelSize: 10
+                        renderType: Text.NativeRendering
+                    }
+                }
 
                 Repeater {
                     model: ShellState.leftMinimized
                     delegate: Rectangle {
                         id: leftMinPill
                         required property var modelData
-                        height: 28
-                        width: Math.min(112, leftMinTxt.implicitWidth + 18)
-                        radius: 14
+                        height: 26
+                        width: leftMinRow.implicitWidth + 16
+                        radius: 13
                         color: leftMinMouse.containsMouse ? Theme.bgTileHover : Theme.bgDockGlass
                         border.width: 1
                         border.color: leftMinMouse.containsMouse ? Theme.accent : Theme.borderHairline
 
-                        Text {
-                            id: leftMinTxt
+                        Row {
+                            id: leftMinRow
                             anchors.centerIn: parent
-                            width: Math.min(implicitWidth, 94)
-                            text: (modelData.lastIpcObject && modelData.lastIpcObject.class) ? modelData.lastIpcObject.class : (modelData.title || "App")
-                            textFormat: Text.PlainText
-                            elide: Text.ElideRight
-                            color: leftMinMouse.containsMouse ? Theme.textBone : Theme.textSecondary
-                            font.family: Theme.fontUI
-                            font.pixelSize: 11
-                            font.weight: Font.Medium
-                            renderType: Text.NativeRendering
+                            spacing: 5
+                            Rectangle {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 5; height: 5; radius: 2.5
+                                color: leftMinMouse.containsMouse ? Theme.accent : Theme.textMuted
+                            }
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: {
+                                    const sName = modelData.appClass || "App";
+                                    return sName.length > 10 ? sName.slice(0, 9) + "…" : sName;
+                                }
+                                textFormat: Text.PlainText
+                                color: leftMinMouse.containsMouse ? Theme.textBone : Theme.textSecondary
+                                font.family: Theme.fontUI
+                                font.pixelSize: 11
+                                font.weight: Font.Medium
+                                renderType: Text.NativeRendering
+                            }
                         }
 
                         MouseArea {
@@ -279,7 +312,7 @@ Item {
                 anchors.left: clockPill.right
                 anchors.leftMargin: 8
                 anchors.verticalCenter: clockPill.verticalCenter
-                spacing: 6
+                spacing: 5
                 visible: ShellState.rightMinimized.length > 0
 
                 Repeater {
@@ -287,25 +320,35 @@ Item {
                     delegate: Rectangle {
                         id: rightMinPill
                         required property var modelData
-                        height: 28
-                        width: Math.min(112, rightMinTxt.implicitWidth + 18)
-                        radius: 14
+                        height: 26
+                        width: rightMinRow.implicitWidth + 16
+                        radius: 13
                         color: rightMinMouse.containsMouse ? Theme.bgTileHover : Theme.bgDockGlass
                         border.width: 1
                         border.color: rightMinMouse.containsMouse ? Theme.accent : Theme.borderHairline
 
-                        Text {
-                            id: rightMinTxt
+                        Row {
+                            id: rightMinRow
                             anchors.centerIn: parent
-                            width: Math.min(implicitWidth, 94)
-                            text: (modelData.lastIpcObject && modelData.lastIpcObject.class) ? modelData.lastIpcObject.class : (modelData.title || "App")
-                            textFormat: Text.PlainText
-                            elide: Text.ElideRight
-                            color: rightMinMouse.containsMouse ? Theme.textBone : Theme.textSecondary
-                            font.family: Theme.fontUI
-                            font.pixelSize: 11
-                            font.weight: Font.Medium
-                            renderType: Text.NativeRendering
+                            spacing: 5
+                            Rectangle {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 5; height: 5; radius: 2.5
+                                color: rightMinMouse.containsMouse ? Theme.accent : Theme.textMuted
+                            }
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: {
+                                    const sName = modelData.appClass || "App";
+                                    return sName.length > 10 ? sName.slice(0, 9) + "…" : sName;
+                                }
+                                textFormat: Text.PlainText
+                                color: rightMinMouse.containsMouse ? Theme.textBone : Theme.textSecondary
+                                font.family: Theme.fontUI
+                                font.pixelSize: 11
+                                font.weight: Font.Medium
+                                renderType: Text.NativeRendering
+                            }
                         }
 
                         MouseArea {
@@ -319,6 +362,26 @@ Item {
                                 else ShellState.restoreWindow(modelData.address);
                             }
                         }
+                    }
+                }
+
+                Rectangle {
+                    visible: ShellState.rightMinimizedOverflow > 0
+                    height: 26
+                    width: rightOverTxt.implicitWidth + 12
+                    radius: 13
+                    color: Theme.bgDockGlass
+                    border.width: 1
+                    border.color: Theme.borderHairline
+                    Text {
+                        id: rightOverTxt
+                        anchors.centerIn: parent
+                        text: "+" + ShellState.rightMinimizedOverflow
+                        textFormat: Text.PlainText
+                        color: Theme.textMuted
+                        font.family: Theme.fontMono
+                        font.pixelSize: 10
+                        renderType: Text.NativeRendering
                     }
                 }
             }

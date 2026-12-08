@@ -62,10 +62,12 @@ hl.layer_rule({
 
 -- Core Apps & Window Management
 hl.bind("ALT + Return", hl.dsp.exec_cmd("foot"))
-hl.bind("SUPER + Q", hl.dsp.window.close())
+local winctl = os.getenv("HOME") .. "/.local/bin/paradox-winctl"
+hl.bind("SUPER + Q", hl.dsp.exec_cmd(winctl .. " close"))
 hl.bind("SUPER + C", hl.dsp.window.close())
-hl.bind("SUPER + M", hl.dsp.exec_cmd("qs ipc call paradox minimizeActive"))
-hl.bind("SUPER + F", hl.dsp.exec_cmd("qs ipc call paradox toggleMaximizeActive"))
+hl.bind("SUPER + M", hl.dsp.exec_cmd(winctl .. " minimize"))
+hl.bind("SUPER + ALT + M", hl.dsp.exec_cmd(winctl .. " restore-last"))
+hl.bind("SUPER + F", hl.dsp.exec_cmd(winctl .. " expand"))
 hl.bind("ALT + SHIFT + Q", hl.dsp.exit())
 
 -- Workspaces 1..4 Switch & Window Move

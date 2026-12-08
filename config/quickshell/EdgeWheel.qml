@@ -2,8 +2,10 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Hyprland
+import Quickshell.Services.Pipewire
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Shapes
 
 PanelWindow {
     id: root
@@ -11,25 +13,114 @@ PanelWindow {
     property bool open: ShellState.wheelOpen
     property int selectedIdx: 0
     property bool armed: false
-    property int windowTargetWs: 2
-    property int launchSubIdx: 0
-    property int sessionSubIdx: 0
-    property bool captureFullScreen: false
+    property int toolSubIdx: 0
 
-    // Repurposed Non-Control-Center Crown Modes (Spaces, Focus, Capture, Window, Launch, Session, Media)
     readonly property var modes: [
-        { id: "spaces",  num: "01", label: "Spaces",  icon: "spaces",       hint: "Arm & scroll workspaces 1–4" },
-        { id: "focus",   num: "02", label: "Focus",   icon: "moon",         hint: "Start/pause flow or tune mins" },
-        { id: "capture", num: "03", label: "Capture", icon: "capture",      hint: "Region snip or full screen" },
-        { id: "window",  num: "04", label: "Window",  icon: "window",       hint: "Move focused app to space" },
-        { id: "launch",  num: "05", label: "Launch",  icon: "paradox-grid", hint: "Apps, Terminal, Files, Settings" },
-        { id: "session", num: "06", label: "Session", icon: "power",        hint: "Lock, Suspend or Power guard" },
-        { id: "media",   num: "07", label: "Media",   icon: "play",         hint: "Play/pause · Tune for prev/next" }
+        { id: "audio",   num: "01", label: "AUDIO",   hint: "Scroll vol · R-click mixer · M-click mute" },
+        { id: "media",   num: "02", label: "MEDIA",   hint: "Click play/pause · Arm+scroll prev/next" },
+        { id: "windows", num: "03", label: "WINDOWS", hint: "Arm+scroll WS 1–4 · R-click restore last" },
+        { id: "display", num: "04", label: "DISPLAY", hint: "Arm+scroll brightness · R-click Play Mode" },
+        { id: "tools",   num: "05", label: "TOOLS",   hint: "Click run · Arm+scroll Shot / Pick / Clip" },
+        { id: "world",   num: "06", label: "WORLD",   hint: "Click or arm+scroll 5 Paradox Worlds" }
     ]
 
+    readonly property var toolLabels: ["Region Shot", "Color Pick", "Clipboard"]
+    readonly property var worlds: ["Moss", "Chronograph", "Sumi", "Vitreous", "Monolith"]
+
+    readonly property var sink: Pipewire.defaultAudioSink
+    readonly property var sinkAudio: sink ? sink.audio : null
+    readonly property int volPct: sinkAudio ? Math.round(sinkAudio.volume * 100) : 0
+    readonly property bool isMuted: sinkAudio ? sinkAudio.muted : false
     readonly property int curWsId: Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 1
-    readonly property string launchTargetName: ["Search", "Terminal", "Files", "Settings"][launchSubIdx]
-    readonly property string sessionTargetName: ["Session", "Lock now", "Suspend", "Settings"][sessionSubIdx]
+
+    readonly property real activeProgress: {
+        const id = modes[selectedIdx].id;
+        if (id === "audio") return Math.max(0.0, Math.min(1.0, volPct / 100.0));
+        if (id === "media") {
+            const p = ShellState.mprisPlayer;
+            if (p && p.length > 0) return Math.max(0.0, Math.min(1.0, p.position / p.length));
+            return ShellState.mediaPlaying ? 0.5 : 0.0;
+        }
+        if (id === "windows") return curWsId / 4.0;
+        if (id === "display") return Math.max(0.0, Math.min(1.0, ShellState.brightness / 100.0));
+        if (id === "tools") return (toolSubIdx + 1) / 3.0;
+        const wi = worlds.indexOf(ShellState.selectedWorld);
+        return ((wi >= 0 ? wi : 0) + 1) / 5.0;
+    }
+
+    function activeReadout() {
+        const id = modes[selectedIdx].id;
+        if (id === "audio") return isMuted ? "MUTED" : (volPct + "% VOL");
+        if (id === "media") return ShellState.mediaTitle;
+        if (id === "windows") return "WS 0" + curWsId + " · " + ShellState.minimizedWindows.length + " MIN";
+        if (id === "display") return ShellState.brightness + "% · " + (ShellState.playMode ? "CALM" : "WORK");
+        if (id === "tools") return toolLabels[toolSubIdx];
+        return ShellState.selectedWorld;
+    }
+
+    function stepValue(delta) {
+        if (!armed) {
+            selectedIdx = (selectedIdx + (delta > 0 ? 1 : modes.length - 1)) % modes.length;
+            return;
+        }
+        const id = modes[selectedIdx].id;
+        if (id === "audio" && sinkAudio) {
+            sinkAudio.volume = Math.max(0.0, Math.min(1.5, sinkAudio.volume + (delta > 0 ? 0.05 : -0.05)));
+        } else if (id === "media") {
+            if (delta > 0) ShellState.mediaNext();
+            else ShellState.mediaPrev();
+        } else if (id === "windows") {
+            const nextWs = ((curWsId - 1 + (delta > 0 ? 1 : 3)) % 4) + 1;
+            Hyprland.dispatch("workspace " + nextWs);
+        } else if (id === "display") {
+            ShellState.setBrightness(ShellState.brightness + (delta > 0 ? 5 : -5));
+        } else if (id === "tools") {
+            toolSubIdx = (toolSubIdx + (delta > 0 ? 1 : 2)) % 3;
+        } else if (id === "world") {
+            const wi = worlds.indexOf(ShellState.selectedWorld);
+            const nextWi = ((wi >= 0 ? wi : 0) + (delta > 0 ? 1 : 4)) % 5;
+            ShellState.selectedWorld = worlds[nextWi];
+        }
+    }
+
+    function triggerPrimary() {
+        const id = modes[selectedIdx].id;
+        if (id === "media") {
+            ShellState.mediaToggle();
+        } else if (id === "tools") {
+            ShellState.closeWheel();
+            const home = Quickshell.env("HOME");
+            if (toolSubIdx === 0) Quickshell.execDetached([home + "/.local/bin/paradox-shot", "region"]);
+            else if (toolSubIdx === 1) Quickshell.execDetached([home + "/.local/bin/paradox-pick"]);
+            else Quickshell.execDetached(["qs", "ipc", "call", "launcher", "toggleClipboard"]);
+        } else if (id === "world") {
+            const wi = worlds.indexOf(ShellState.selectedWorld);
+            ShellState.selectedWorld = worlds[((wi >= 0 ? wi : 0) + 1) % 5];
+        } else {
+            armed = !armed;
+        }
+    }
+
+    function triggerSecondary() {
+        const id = modes[selectedIdx].id;
+        if (id === "audio") {
+            ShellState.closeWheel();
+            Quickshell.execDetached(["pavucontrol"]);
+        } else if (id === "windows") {
+            ShellState.restoreLastMinimized();
+        } else if (id === "display") {
+            ShellState.togglePlayMode();
+        } else {
+            armed = !armed;
+        }
+    }
+
+    function triggerMiddle() {
+        const id = modes[selectedIdx].id;
+        if (id === "audio" && sinkAudio) {
+            sinkAudio.muted = !sinkAudio.muted;
+        }
+    }
 
     anchors { top: true; bottom: true; left: true; right: true }
     color: "transparent"
@@ -37,24 +128,10 @@ PanelWindow {
     WlrLayershell.namespace: "paradox:wheel"
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
-    visible: root.open || bezelAnim.running
+    visible: root.open || slideAnim.running
 
-    IpcHandler {
-        target: "wheel"
-        function toggle(): void {
-            root.armed = false;
-            ShellState.toggleWheel();
-        }
-        function close(): void {
-            root.armed = false;
-            ShellState.closeWheel();
-        }
-        function selectIndex(i: int): void {
-            root.selectedIdx = Math.max(0, Math.min(root.modes.length - 1, i));
-            root.armed = false;
-        }
-        function setArmed(a: bool): void { root.armed = a; }
-        function step(d: int): void { root.stepValue(d); }
+    PwObjectTracker {
+        objects: [Pipewire.defaultAudioSink]
     }
 
     Connections {
@@ -63,430 +140,307 @@ PanelWindow {
             if (ShellState.wheelOpen) {
                 root.armed = false;
                 keyTrap.forceActiveFocus();
-                bezelCanvas.requestPaint();
             }
         }
-        function onAccentIdChanged() { bezelCanvas.requestPaint(); }
-        function onThemeModeChanged() { bezelCanvas.requestPaint(); }
     }
 
-    onArmedChanged: bezelCanvas.requestPaint()
-    onSelectedIdxChanged: bezelCanvas.requestPaint()
-
-    function activeReadout() {
-        const m = modes[selectedIdx].id;
-        if (m === "spaces") {
-            const name = ShellState.workspaceNames[curWsId] || "Space";
-            return "WS 0" + curWsId + " · " + name;
-        }
-        if (m === "focus") {
-            return ShellState.focusRunning ? (ShellState.focusFormatted + " ACTIVE") : (ShellState.focusDurationMins + " MIN IDLE");
-        }
-        if (m === "capture") return captureFullScreen ? "Full screen" : "Select region";
-        if (m === "window") return "Move → WS 0" + windowTargetWs;
-        if (m === "launch") return "Open · " + launchTargetName;
-        if (m === "media") return ShellState.mediaTitle;
-        return sessionTargetName;
-    }
-
-    function activeActionText() {
-        const m = modes[selectedIdx].id;
-        if (m === "spaces") return root.armed ? "Spaces UI" : "Tune WS";
-        if (m === "focus") return ShellState.focusRunning ? "Pause" : "Start";
-        if (m === "capture") return "Snap now";
-        if (m === "window") return "Move app";
-        if (m === "launch") return "Open";
-        if (m === "media") return ShellState.hasMediaPlayer ? (ShellState.mediaPlaying ? "Pause" : "Play") : "Idle";
-        return "Trigger";
-    }
-
-    function stepValue(delta) {
-        const m = modes[selectedIdx].id;
-        if (m === "spaces") {
-            const nextWs = Math.max(1, Math.min(4, curWsId + (delta > 0 ? 1 : -1)));
-            Hyprland.dispatch("hl.dsp.focus({ workspace = " + nextWs + " })");
-        } else if (m === "focus") {
-            const presets = [15, 25, 45, 50, 60, 90];
-            let idx = presets.indexOf(ShellState.focusDurationMins);
-            if (idx < 0) idx = 3;
-            idx = Math.max(0, Math.min(presets.length - 1, idx + (delta > 0 ? 1 : -1)));
-            ShellState.setFocusMinutes(presets[idx]);
-        } else if (m === "capture") {
-            captureFullScreen = !captureFullScreen;
-        } else if (m === "window") {
-            windowTargetWs = ((windowTargetWs - 1 + (delta > 0 ? 1 : 3)) % 4) + 1;
-        } else if (m === "launch") {
-            launchSubIdx = (launchSubIdx + (delta > 0 ? 1 : 3)) % 4;
-        } else if (m === "media") {
-            if (delta > 0) ShellState.mediaNext();
-            else ShellState.mediaPrev();
-        } else if (m === "session") {
-            sessionSubIdx = (sessionSubIdx + (delta > 0 ? 1 : 3)) % 4;
-        }
-    }
-
-    function executeCurrent() {
-        const m = modes[selectedIdx].id;
-        if (m === "spaces") {
-            if (!root.armed) {
-                root.armed = true;
-            } else {
-                ShellState.closeWheel();
-                ShellState.toggleSpaces();
-            }
-        } else if (m === "focus") {
-            ShellState.toggleFocus();
-        } else if (m === "capture") {
-            ShellState.captureScreenshot(captureFullScreen);
-        } else if (m === "window") {
-            Hyprland.dispatch("hl.dsp.window.move({ workspace = " + windowTargetWs + " })");
-            ShellState.pushNotification("Window", "Moved active window", "Sent to Space 0" + windowTargetWs);
-            ShellState.closeWheel();
-        } else if (m === "launch") {
-            ShellState.closeWheel();
-            if (launchSubIdx === 0) ShellState.toggleLauncher("");
-            else if (launchSubIdx === 1) Quickshell.execDetached(["foot"]);
-            else if (launchSubIdx === 2) ShellState.toggleLauncher("files");
-            else ShellState.openSettings("Appearance");
-        } else if (m === "media") {
-            ShellState.mediaToggle();
-        } else if (m === "session") {
-            ShellState.closeWheel();
-            if (sessionSubIdx === 0) ShellState.toggleSession();
-            else if (sessionSubIdx === 1) ShellState.lock();
-            else if (sessionSubIdx === 2) Quickshell.execDetached(["systemctl", "suspend"]);
-            else ShellState.openSettings("Overview");
-        }
-    }
-
-    Item {
-        id: keyTrap
-        anchors.fill: parent
-        Keys.onEscapePressed: {
-            if (root.armed) root.armed = false;
-            else ShellState.closeWheel();
-        }
-        Keys.onUpPressed: root.armed ? root.stepValue(1) : root.selectedIdx = (root.selectedIdx + root.modes.length - 1) % root.modes.length
-        Keys.onDownPressed: root.armed ? root.stepValue(-1) : root.selectedIdx = (root.selectedIdx + 1) % root.modes.length
-        Keys.onLeftPressed: root.stepValue(-1)
-        Keys.onRightPressed: root.stepValue(1)
-        Keys.onReturnPressed: root.executeCurrent()
-        Keys.onEnterPressed: root.executeCurrent()
-    }
-
-    // Dismiss backdrop
+    // Backdrop dismiss
     Rectangle {
         anchors.fill: parent
-        color: Theme.isLight ? "#2010211D" : "#3E08120F"
+        color: Theme.isLight ? "#1810211D" : "#3008120F"
         opacity: root.open ? 1.0 : 0.0
-        Behavior on opacity { NumberAnimation { duration: Theme.animMid } }
+        Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+
         MouseArea {
             anchors.fill: parent
             onClicked: { root.armed = false; ShellState.closeWheel(); }
         }
     }
 
-    // Right-Edge Side-Popping Vernier Command Crown
+    // Right-Edge Architectural Command Crown
     Item {
-        id: assembly
-        width: 410
-        height: 380
-        anchors.verticalCenter: parent.verticalCenter
+        id: crownRoot
+        width: 440
+        height: 460
         anchors.right: parent.right
+        anchors.verticalCenter: parent.verticalCenter
+        opacity: root.open ? 1.0 : 0.0
 
         transform: Translate {
-            x: root.open ? 0 : 410
+            x: root.open ? 0 : 280
             Behavior on x {
-                NumberAnimation { id: bezelAnim; duration: Theme.animMid; easing.type: Easing.OutCubic }
+                NumberAnimation { id: slideAnim; duration: 190; easing.type: Easing.OutCubic }
             }
         }
+        Behavior on opacity { NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
 
-        // Scroll anywhere on crown assembly
-        WheelHandler {
-            onWheel: event => {
-                const dir = event.angleDelta.y > 0 ? 1 : -1;
-                if (root.armed) {
-                    root.stepValue(dir);
-                } else {
-                    root.selectedIdx = (root.selectedIdx - dir + root.modes.length) % root.modes.length;
-                }
-            }
-        }
-
-        // Rotating Calibrated Moss/Chalk Vernier Crown (pivoted at right edge x=410, cy=190)
         Item {
-            id: bezel
-            width: 360
-            height: 360
-            x: 230
-            y: 10
-            rotation: -root.selectedIdx * 24
-            Behavior on rotation {
-                NumberAnimation { duration: Theme.animMid; easing.type: Easing.OutCubic }
-            }
+            id: keyTrap
+            focus: true
+            Keys.onEscapePressed: { root.armed = false; ShellState.closeWheel(); }
+            Keys.onUpPressed: root.stepValue(-1)
+            Keys.onDownPressed: root.stepValue(1)
+            Keys.onReturnPressed: root.triggerPrimary()
+            Keys.onSpacePressed: root.triggerPrimary()
+        }
 
-            Canvas {
-                id: bezelCanvas
-                anchors.fill: parent
-                onPaint: {
-                    const ctx = getContext("2d");
-                    ctx.clearRect(0, 0, width, height);
-                    const cx = width / 2;
-                    const cy = height / 2;
+        // Hub center at right edge: (width, height / 2)
+        readonly property real hubX: width
+        readonly property real hubY: height / 2
+        readonly property real outerR: 204
+        readonly property real midR: 152
 
-                    // Outer dark moss disc matching Figma panel_7 radial ring
-                    ctx.beginPath();
-                    ctx.arc(cx, cy, 174, 0, Math.PI * 2);
-                    ctx.fillStyle = Theme.isLight ? "rgba(243, 239, 224, 0.96)" : "rgba(27, 48, 40, 0.96)";
-                    ctx.fill();
-                    ctx.lineWidth = 1.2;
-                    ctx.strokeStyle = root.armed
-                        ? Theme.accentCoral.toString()
-                        : (Theme.isLight ? "rgba(29, 48, 41, 0.22)" : "rgba(234, 230, 210, 0.22)");
-                    ctx.stroke();
+        // Layer 1: Outer Calibration Ring (72 precision ticks + degree labels + segmented progress arc)
+        Rectangle {
+            x: crownRoot.hubX - crownRoot.outerR
+            y: crownRoot.hubY - crownRoot.outerR
+            width: crownRoot.outerR * 2
+            height: crownRoot.outerR * 2
+            radius: crownRoot.outerR
+            color: Theme.bgDockGlass
+            border.width: 1
+            border.color: Theme.borderHairline
+        }
 
-                    // Outer orbital calibration ring
-                    ctx.beginPath();
-                    ctx.arc(cx, cy, 154, 0, Math.PI * 2);
-                    ctx.lineWidth = 1;
-                    ctx.strokeStyle = Theme.isLight ? "rgba(29, 48, 41, 0.14)" : "rgba(234, 230, 210, 0.12)";
-                    ctx.stroke();
+        // 72 precision ticks across the 180-deg left semicircle (90..270 deg)
+        Repeater {
+            model: 72
+            delegate: Item {
+                required property int index
+                readonly property real deg: 90 + (index * (180 / 71))
+                readonly property bool isMajor: index % 6 === 0
+                readonly property bool isMid: index % 3 === 0
+                x: crownRoot.hubX
+                y: crownRoot.hubY
+                transform: Rotation { angle: deg }
 
-                    // Active Pistachio/Coral highlighted rim arc near 9-o'clock index needle
-                    ctx.beginPath();
-                    ctx.arc(cx, cy, 170, Math.PI - 0.34, Math.PI + 0.34);
-                    ctx.lineWidth = 3.5;
-                    ctx.lineCap = "round";
-                    ctx.strokeStyle = root.armed ? Theme.accentCoral.toString() : Theme.accent.toString();
-                    ctx.stroke();
-
-                    // Inner ring
-                    ctx.beginPath();
-                    ctx.arc(cx, cy, 108, 0, Math.PI * 2);
-                    ctx.lineWidth = 1;
-                    ctx.strokeStyle = Theme.isLight ? "rgba(29, 48, 41, 0.14)" : "rgba(234, 230, 210, 0.14)";
-                    ctx.stroke();
-
-                    // Precision vernier ticks (60 around dial)
-                    for (let i = 0; i < 60; i++) {
-                        const ang = (i * 6) * Math.PI / 180;
-                        const major = (i % 5 === 0);
-                        const r1 = major ? 136 : 146;
-                        const r2 = 162;
-                        ctx.beginPath();
-                        ctx.moveTo(cx + Math.cos(ang) * r1, cy + Math.sin(ang) * r1);
-                        ctx.lineTo(cx + Math.cos(ang) * r2, cy + Math.sin(ang) * r2);
-                        ctx.lineWidth = major ? 2 : 0.9;
-                        ctx.strokeStyle = major
-                            ? (Theme.isLight ? "rgba(29, 48, 41, 0.55)" : "rgba(238, 233, 214, 0.55)")
-                            : (Theme.isLight ? "rgba(29, 48, 41, 0.18)" : "rgba(238, 233, 214, 0.18)");
-                        ctx.stroke();
-                    }
-
-                    // Minimalist Paradox Delta emblem in center-left rim
-                    ctx.beginPath();
-                    ctx.arc(cx, cy, 56, 0, Math.PI * 2);
-                    ctx.fillStyle = Theme.isLight ? "rgba(225, 219, 198, 0.9)" : "rgba(22, 38, 32, 0.92)";
-                    ctx.fill();
-                    ctx.lineWidth = 1;
-                    ctx.strokeStyle = Theme.isLight ? "rgba(29, 48, 41, 0.2)" : "rgba(200, 232, 188, 0.25)";
-                    ctx.stroke();
+                Rectangle {
+                    x: 0
+                    y: -(crownRoot.outerR - (isMajor ? 12 : (isMid ? 8 : 5)))
+                    width: isMajor ? 1.5 : 1
+                    height: isMajor ? 10 : (isMid ? 6 : 4)
+                    color: isMajor ? Theme.textMuted : Theme.borderSubtle
                 }
             }
         }
 
-        // Clickable Arc Quick-Pills fanning gently down the left crescent of the crown
+        // Subtle engraved degree labels
+        Repeater {
+            model: [
+                { deg: -60, label: "+60°" },
+                { deg: -30, label: "+30°" },
+                { deg:   0, label: "00°" },
+                { deg:  30, label: "-30°" },
+                { deg:  60, label: "-60°" }
+            ]
+            delegate: Text {
+                required property var modelData
+                readonly property real rad: (180 + modelData.deg) * Math.PI / 180
+                readonly property real lr: crownRoot.outerR - 24
+                x: crownRoot.hubX + Math.cos(rad) * lr - implicitWidth / 2
+                y: crownRoot.hubY + Math.sin(rad) * lr - implicitHeight / 2
+                text: modelData.label
+                textFormat: Text.PlainText
+                color: modelData.deg === 0 ? Theme.accent : Theme.textDim
+                font.family: Theme.fontMono
+                font.pixelSize: 9
+                renderType: Text.NativeRendering
+            }
+        }
+
+        // Live segmented arc progress indicator along outer rim (QtQuick.Shapes)
+        Shape {
+            anchors.fill: parent
+            ShapePath {
+                fillColor: "transparent"
+                strokeColor: Theme.borderHairline
+                strokeWidth: 2
+                PathAngleArc {
+                    centerX: crownRoot.hubX
+                    centerY: crownRoot.hubY
+                    radiusX: crownRoot.outerR - 2
+                    radiusY: crownRoot.outerR - 2
+                    startAngle: 120
+                    sweepAngle: 120
+                }
+            }
+            ShapePath {
+                fillColor: "transparent"
+                strokeColor: root.armed ? Theme.accent : Theme.textBone
+                strokeWidth: 3
+                capStyle: ShapePath.RoundCap
+                PathAngleArc {
+                    centerX: crownRoot.hubX
+                    centerY: crownRoot.hubY
+                    radiusX: crownRoot.outerR - 2
+                    radiusY: crownRoot.outerR - 2
+                    startAngle: 120
+                    sweepAngle: 120 * root.activeProgress
+                }
+            }
+        }
+
+        // Layer 2: Middle Orbital Mode Ring + 9-o'clock crosshair
+        Rectangle {
+            x: crownRoot.hubX - crownRoot.midR
+            y: crownRoot.hubY - crownRoot.midR
+            width: crownRoot.midR * 2
+            height: crownRoot.midR * 2
+            radius: crownRoot.midR
+            color: "transparent"
+            border.width: 1
+            border.color: root.armed ? Theme.accent : Theme.borderSubtle
+        }
+
+        // 9-o'clock vector crosshair
+        Rectangle {
+            x: crownRoot.hubX - crownRoot.outerR - 6
+            y: crownRoot.hubY - 1
+            width: 16
+            height: 2
+            radius: 1
+            color: Theme.accent
+        }
+
+        // 6 geometric detent nodes spaced radially around the semicircle
         Repeater {
             model: root.modes
             delegate: Rectangle {
-                id: arcNode
+                id: detentNode
                 required property var modelData
                 required property int index
-                // Spread from top-left (234°) down to bottom-left (126°) around center (410, 190)
-                readonly property real angleRad: (234 - index * 18) * Math.PI / 180
-                readonly property real orbitR: 158
-                readonly property bool isSelected: root.selectedIdx === index
-                x: 410 + Math.cos(angleRad) * orbitR - width / 2
-                y: 190 + Math.sin(angleRad) * orbitR - height / 2
-                width: 30
-                height: 30
-                radius: 15
-                color: isSelected
-                    ? (root.armed ? Theme.accentCoral : Theme.accent)
-                    : (arcM.containsMouse ? Theme.bgTileHover : Theme.bgTile)
+                readonly property bool isSel: root.selectedIdx === index
+                readonly property real relDeg: (index - root.selectedIdx) * 22
+                readonly property real rad: (180 + relDeg) * Math.PI / 180
+                x: crownRoot.hubX + Math.cos(rad) * crownRoot.midR - width / 2
+                y: crownRoot.hubY + Math.sin(rad) * crownRoot.midR - height / 2
+                width: isSel ? 34 : 26
+                height: isSel ? 34 : 26
+                radius: isSel ? 17 : 13
+                color: isSel ? (root.armed ? Theme.accent : Theme.surfaceChalkBright) : Theme.bgTile
                 border.width: 1
-                border.color: isSelected ? "transparent" : Theme.borderHairline
-                Behavior on color { ColorAnimation { duration: Theme.animFast } }
+                border.color: isSel ? Theme.accent : Theme.borderHairline
+                visible: Math.abs(relDeg) <= 78
 
-                SvgIcon {
+                Behavior on x { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                Behavior on y { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+
+                Text {
                     anchors.centerIn: parent
-                    name: arcNode.modelData.id === "media"
-                        ? (ShellState.mediaPlaying ? "pause" : "play")
-                        : arcNode.modelData.icon
-                    size: 13
-                    color: arcNode.isSelected ? Theme.textOnAccent : Theme.textSecondary
+                    text: detentNode.modelData.num
+                    textFormat: Text.PlainText
+                    color: detentNode.isSel ? Theme.textOnChalk : Theme.textMuted
+                    font.family: Theme.fontMono
+                    font.pixelSize: detentNode.isSel ? 11 : 9
+                    font.weight: Font.DemiBold
+                    renderType: Text.NativeRendering
                 }
 
                 MouseArea {
-                    id: arcM
                     anchors.fill: parent
-                    hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
-                        if (root.selectedIdx === arcNode.index) {
-                            root.executeCurrent();
-                        } else {
-                            root.selectedIdx = arcNode.index;
-                            root.armed = false;
-                        }
+                        root.selectedIdx = detentNode.index;
+                        root.armed = false;
                     }
                 }
             }
         }
 
-        // Fixed 9-o'clock index needle pointing cleanly to the Readout Card
+        // Layer 3: Inner Chamfered Geometric HUD Card docked to 9-o'clock
         Rectangle {
-            width: 18
-            height: 2
-            radius: 1
-            x: 214
-            y: 189
-            color: root.armed ? Theme.accentCoral : Theme.accent
-            Behavior on color { ColorAnimation { duration: Theme.animFast } }
-        }
-
-        // Docked Horizontal Crown Command Card
-        Rectangle {
-            id: readoutCard
-            width: 210
-            height: cardCol.implicitHeight + 24
-            x: 2
-            anchors.verticalCenter: parent.verticalCenter
+            id: hudCard
+            x: crownRoot.hubX - crownRoot.outerR - 216
+            y: crownRoot.hubY - 62
+            width: 198
+            height: 124
             radius: Theme.cardRadius
             color: Theme.bgPanelGlass
             border.width: 1
-            border.color: root.armed ? Theme.accentCoral : Theme.borderStrong
-
-            MouseArea { anchors.fill: parent }
+            border.color: root.armed ? Theme.accent : Theme.borderSubtle
 
             ColumnLayout {
-                id: cardCol
-                anchors.top: parent.top
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.margins: 12
-                spacing: 6
+                anchors.fill: parent
+                anchors.margins: 14
+                spacing: 5
 
                 RowLayout {
                     Layout.fillWidth: true
+                    spacing: 6
+                    Rectangle {
+                        width: 6; height: 6; radius: 3
+                        color: root.armed ? Theme.accent : Theme.textMuted
+                    }
                     Text {
-                        text: root.modes[root.selectedIdx].num + " · CROWN"
-                        color: root.armed ? Theme.accentCoral : Theme.accent
+                        text: root.modes[root.selectedIdx].num + " · " + root.modes[root.selectedIdx].label
+                        textFormat: Text.PlainText
+                        color: root.armed ? Theme.accent : Theme.textMuted
                         font.family: Theme.fontMono
                         font.pixelSize: 10
-                        font.weight: Font.Medium
-                        font.letterSpacing: 0.9
+                        font.letterSpacing: 1.0
                         renderType: Text.NativeRendering
                     }
                     Item { Layout.fillWidth: true }
-                    Rectangle {
-                        height: 18
-                        width: modeTag.implicitWidth + 10
-                        radius: 9
-                        color: root.armed ? Theme.accentCoralSoft : Theme.bgTile
-                        Text {
-                            id: modeTag
-                            anchors.centerIn: parent
-                            text: root.armed ? "TUNING" : "SELECT"
-                            color: root.armed ? Theme.accentCoral : Theme.textMuted
-                            font.family: Theme.fontMono
-                            font.pixelSize: 8
-                            renderType: Text.NativeRendering
-                        }
+                    Text {
+                        visible: root.armed
+                        text: "ARMED"
+                        textFormat: Text.PlainText
+                        color: Theme.accent
+                        font.family: Theme.fontMono
+                        font.pixelSize: 9
+                        renderType: Text.NativeRendering
                     }
-                }
-
-                Text {
-                    text: root.modes[root.selectedIdx].label
-                    color: Theme.textMuted
-                    font.family: Theme.fontUI
-                    font.pixelSize: 12
-                    renderType: Text.NativeRendering
                 }
 
                 Text {
                     Layout.fillWidth: true
                     text: root.activeReadout()
+                    textFormat: Text.PlainText
+                    elide: Text.ElideRight
                     color: Theme.textBone
                     font.family: Theme.fontUI
-                    font.pixelSize: 16
+                    font.pixelSize: 15
                     font.weight: Font.DemiBold
-                    elide: Text.ElideRight
                     renderType: Text.NativeRendering
                 }
 
                 Text {
                     Layout.fillWidth: true
                     text: root.modes[root.selectedIdx].hint
+                    textFormat: Text.PlainText
+                    wrapMode: Text.WordWrap
+                    maximumLineCount: 2
                     color: Theme.textDim
                     font.family: Theme.fontUI
                     font.pixelSize: 10
-                    elide: Text.ElideRight
                     renderType: Text.NativeRendering
                 }
+            }
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.topMargin: 4
-                    spacing: 6
-
-                    Rectangle {
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 28
-                        radius: 14
-                        color: actBtnM.containsMouse ? Theme.accentSoft : Theme.accent
-                        Text {
-                            anchors.centerIn: parent
-                            text: root.activeActionText()
-                            color: Theme.textOnAccent
-                            font.family: Theme.fontUI
-                            font.pixelSize: 11
-                            font.weight: Font.Medium
-                            renderType: Text.NativeRendering
-                        }
-                        MouseArea {
-                            id: actBtnM
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.executeCurrent()
-                        }
-                    }
-
-                    Rectangle {
-                        Layout.preferredWidth: 56
-                        Layout.preferredHeight: 28
-                        radius: 14
-                        color: armBtnM.containsMouse ? Theme.bgTileHover : Theme.bgTile
-                        border.width: 1
-                        border.color: root.armed ? Theme.accentCoral : Theme.borderHairline
-                        Text {
-                            anchors.centerIn: parent
-                            text: root.armed ? "Done" : "Tune"
-                            color: Theme.textSecondary
-                            font.family: Theme.fontUI
-                            font.pixelSize: 10
-                            renderType: Text.NativeRendering
-                        }
-                        MouseArea {
-                            id: armBtnM
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.armed = !root.armed
-                        }
-                    }
+            MouseArea {
+                anchors.fill: parent
+                acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+                cursorShape: Qt.PointingHandCursor
+                onClicked: (mouse) => {
+                    if (mouse.button === Qt.RightButton) root.triggerSecondary();
+                    else if (mouse.button === Qt.MiddleButton) root.triggerMiddle();
+                    else root.triggerPrimary();
                 }
+                onWheel: (wheel) => {
+                    root.stepValue(wheel.angleDelta.y > 0 ? 1 : -1);
+                }
+            }
+        }
+
+        // Scroll anywhere on the Crown ring
+        MouseArea {
+            x: crownRoot.hubX - crownRoot.outerR
+            y: crownRoot.hubY - crownRoot.outerR
+            width: crownRoot.outerR
+            height: crownRoot.outerR * 2
+            z: -1
+            onWheel: (wheel) => {
+                root.stepValue(wheel.angleDelta.y > 0 ? 1 : -1);
             }
         }
     }

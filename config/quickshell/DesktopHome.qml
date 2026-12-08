@@ -270,7 +270,6 @@ PanelWindow {
                     Item {
                         Layout.preferredWidth: 44
                         Layout.preferredHeight: 44
-                        layer.enabled: true
 
                         Canvas {
                             id: focusGauge
@@ -433,7 +432,6 @@ PanelWindow {
                     Item {
                         Layout.preferredWidth: 44
                         Layout.preferredHeight: 44
-                        layer.enabled: true
 
                         Canvas {
                             id: cpuGauge

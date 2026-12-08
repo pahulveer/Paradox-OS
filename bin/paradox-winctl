@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cmd="${1:-}"
+arg="${2:-}"
+
+active_ws() {
+    hyprctl activeworkspace -j | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])'
+}
+
+norm_addr() {
+    local a="${1#address:}"
+    a="${a#0x}"
+    printf '0x%s' "$a"
+}
+
+case "$cmd" in
+    minimize)
+        hyprctl 'dispatch hl.dsp.window.move({ workspace = "special:minimized", silent = true })' >/dev/null
+        ;;
+    restore)
+        [ -n "$arg" ] || exit 1
+        ws="$(active_ws)"
+        addr="$(norm_addr "$arg")"
+        hyprctl "dispatch hl.dsp.window.move({ workspace = ${ws}, window = \"address:${addr}\" })" >/dev/null
+        hyprctl "dispatch hl.dsp.focus({ window = \"address:${addr}\" })" >/dev/null
+        ;;
+    restore-last)
+        addr="$(hyprctl clients -j | python3 -c '
+import json, sys
+mins = [c for c in json.load(sys.stdin) if c.get("workspace", {}).get("name") == "special:minimized"]
+print(mins[-1]["address"] if mins else "")
+')"
+        [ -n "$addr" ] || exit 0
+        ws="$(active_ws)"
+        hyprctl "dispatch hl.dsp.window.move({ workspace = ${ws}, window = \"address:${addr}\" })" >/dev/null
+        hyprctl "dispatch hl.dsp.focus({ window = \"address:${addr}\" })" >/dev/null
+        ;;
+    expand)
+        hyprctl 'dispatch hl.dsp.window.fullscreen(1)' >/dev/null
+        ;;
+    close)
+        if [ -n "$arg" ]; then
+            addr="$(norm_addr "$arg")"
+            hyprctl "dispatch hl.dsp.window.close({ window = \"address:${addr}\" })" >/dev/null
+        else
+            hyprctl 'dispatch hl.dsp.window.close()' >/dev/null
+        fi
+        ;;
+    *)
+        echo "Usage: paradox-winctl {minimize|restore <addr>|restore-last|expand|close [addr]}" >&2
+        exit 1
+        ;;
+esac
