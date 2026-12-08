@@ -137,7 +137,7 @@ PanelWindow {
 
     // Full-height right-anchored PanelWindow
     anchors { top: true; bottom: true; right: true }
-    width: 580
+    implicitWidth: 580
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: "paradox:wheel"
@@ -154,6 +154,8 @@ PanelWindow {
         interval: 190
         repeat: false
     }
+
+    Component.onCompleted: { if (root.open) keyTrap.forceActiveFocus(); }
 
     Connections {
         target: ShellState
