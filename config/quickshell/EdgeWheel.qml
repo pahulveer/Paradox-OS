@@ -136,8 +136,7 @@ PanelWindow {
     }
 
     // Full-height right-anchored PanelWindow
-    anchors { top: true; bottom: true; right: true }
-    implicitWidth: 580
+    anchors { top: true; bottom: true; left: true; right: true }
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: "paradox:wheel"
@@ -292,8 +291,6 @@ PanelWindow {
             // 4. R_gauge = 188: Precision QtQuick.Shapes 120-deg arc gauge
             Shape {
                 anchors.fill: parent
-                layer.enabled: true
-                layer.samples: 4
 
                 ShapePath {
                     fillColor: "transparent"
@@ -412,7 +409,7 @@ PanelWindow {
                         textFormat: Text.PlainText
                         color: nodeWrap.isSel ? (Theme.isLight ? "#F3F1EB" : "#0F1412") : Theme.textMuted
                         font.family: Theme.fontMono
-                        font.pixelSize: nodeWrap.isSel ? 10 : 8.5
+                        font.pixelSize: nodeWrap.isSel ? 10 : 9
                         font.weight: Font.DemiBold
                         renderType: Text.NativeRendering
                     }
@@ -470,8 +467,6 @@ PanelWindow {
 
                 Shape {
                     anchors.fill: parent
-                    layer.enabled: true
-                    layer.samples: 4
 
                     ShapePath {
                         fillColor: Theme.isLight ? "#F0E8E5DC" : "#F0121815"
@@ -578,8 +573,8 @@ PanelWindow {
                         elide: Text.ElideRight
                         color: Theme.textDim
                         font.family: Theme.fontMono
-                        font.pixelSize: 8.5
-                        font.letterSpacing: 0.5
+                        font.pixelSize: 8
+                        font.letterSpacing: 0.2
                         renderType: Text.NativeRendering
                     }
                 }
