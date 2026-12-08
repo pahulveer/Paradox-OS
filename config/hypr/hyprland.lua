@@ -96,3 +96,20 @@ hl.config({
         force_zero_scaling = true,
     },
 })
+
+-- Paradox OS Core Apps & Floating Rules
+hl.on("hyprland.start", function()
+    hl.exec_cmd("udiskie --smart-tray")
+end)
+
+hl.bind("SUPER + E", hl.dsp.exec_cmd("nautilus"))
+hl.bind("SUPER + SHIFT + E", hl.dsp.exec_cmd("foot --app-id paradox-tui -e yazi"))
+hl.bind("SUPER + SHIFT + M", hl.dsp.exec_cmd("foot --app-id paradox-tui -e btop"))
+hl.bind("SUPER + SHIFT + S", hl.dsp.exec_cmd("paradox-shot region"))
+hl.bind("PRINT", hl.dsp.exec_cmd("paradox-shot full"))
+hl.bind("SUPER + SHIFT + C", hl.dsp.exec_cmd("paradox-pick"))
+
+hl.window_rule({ match = { class = "^(paradox-tui)$" }, float = true, center = true, size = "1080 680" })
+hl.window_rule({ match = { class = "^(org\\.pulseaudio\\.pavucontrol|pavucontrol|blueman-manager)$" }, float = true, center = true, size = "760 520" })
+hl.window_rule({ match = { class = "^(org\\.gnome\\.Calculator|swappy)$" }, float = true, center = true })
+hl.window_rule({ match = { class = "^(org\\.gnome\\.Loupe)$" }, float = true, center = true, size = "980 680" })

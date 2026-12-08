@@ -1,0 +1,37 @@
+# Paradox OS Zsh Environment
+export PATH="$HOME/.local/bin:$PATH"
+export EDITOR="nvim"
+export STARSHIP_CONFIG="$HOME/Paradox-OS/config/starship.toml"
+
+HISTFILE="$HOME/.zsh_history"
+HISTSIZE=10000
+SAVEHIST=10000
+setopt SHARE_HISTORY HIST_IGNORE_DUPS AUTO_CD
+
+autoload -Uz compinit && compinit
+zstyle ':completion:*' menu select
+zstyle ':completion:*' matcher-list 'm:{a-z}={A-Z}'
+
+# Paradox aliases & TUI shells
+alias ls='ls --color=auto'
+alias ll='ls -lh --color=auto'
+alias files='yazi'
+alias sys='btop'
+alias edit='nvim'
+
+# Yazi cd-on-exit wrapper (type `y` to browse and stay in the chosen folder)
+function y() {
+    local tmp="$(mktemp -t "yazi-cwd.XXXXXX")" cwd
+    yazi "$@" --cwd-file="$tmp"
+    if cwd="$(command cat -- "$tmp")" && [ -n "$cwd" ] && [ "$cwd" != "$PWD" ]; then
+        builtin cd -- "$cwd"
+    fi
+    rm -f -- "$tmp"
+}
+
+# Live autosuggestions & syntax highlighting
+ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE="fg=#525661"
+[ -f /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh ] && source /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh
+[ -f /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh ] && source /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
+
+eval "$(starship init zsh)"

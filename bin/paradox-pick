@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+set -euo pipefail
+COLOR="$(hyprpicker -a -f hex)" || exit 0
+[ -n "$COLOR" ] && notify-send -a "Paradox Picker" "Color Copied" "$COLOR copied to clipboard"

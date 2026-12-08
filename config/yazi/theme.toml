@@ -1,0 +1,25 @@
+[mgr]
+cwd = { fg = "#ECEAE4", bold = true }
+hovered = { fg = "#0C0D10", bg = "#ECEAE4", bold = true }
+preview_hovered = { underline = true }
+find_keyword = { fg = "#FF643B", bold = true }
+marker_selected = { fg = "#FF643B", bg = "#FF643B" }
+border_symbol = "│"
+border_style = { fg = "#262A34" }
+
+[tabs]
+active = { fg = "#0C0D10", bg = "#ECEAE4", bold = true }
+inactive = { fg = "#7E828C", bg = "#14161B" }
+
+[mode]
+normal_main = { fg = "#0C0D10", bg = "#ECEAE4", bold = true }
+normal_alt  = { fg = "#ECEAE4", bg = "#1B1E25" }
+select_main = { fg = "#0C0D10", bg = "#FF643B", bold = true }
+select_alt  = { fg = "#ECEAE4", bg = "#1B1E25" }
+
+[status]
+overall = { fg = "#ECEAE4", bg = "#14161B" }
+perm_type = { fg = "#7E828C" }
+perm_read = { fg = "#8FB89F" }
+perm_write = { fg = "#FF643B" }
+perm_exec = { fg = "#ECEAE4" }

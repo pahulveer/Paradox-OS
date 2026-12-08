@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")" && pwd)"
-mkdir -p "$HOME/.config" "$HOME/.config/paradox"
+mkdir -p "$HOME/.config"
 
-for dir in "$REPO"/config/*; do
-    name="$(basename "$dir")"
+for item in "$REPO"/config/*; do
+    name="$(basename "$item")"
     target="$HOME/.config/$name"
-    if [ -d "$target" ] && [ ! -L "$target" ]; then
+    if [ -e "$target" ] && [ ! -L "$target" ]; then
         mv "$target" "${target}.bak.$(date +%s)"
     fi
-    ln -sfn "$dir" "$target"
-    echo "Linked $target -> $dir"
+    ln -sfn "$item" "$target"
+    echo "Linked $target -> $item"
 done
+ln -sfn "$REPO/shell/zshrc" "$HOME/.zshrc"
