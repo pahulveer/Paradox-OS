@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+CACHE_DIR="/tmp/paradox-clip-thumbs"
+cmd="${1:-}"
+id="${2:-}"
+
+case "$cmd" in
+    copy)
+        [ -n "$id" ] || exit 1
+        printf '%s\t\n' "$id" | cliphist decode | wl-copy
+        ;;
+    text)
+        [ -n "$id" ] || exit 1
+        printf '%s\t\n' "$id" | cliphist decode | head -c 4096
+        ;;
+    image)
+        [ -n "$id" ] || exit 1
+        ext="${3:-png}"
+        ext="${ext//[^a-zA-Z0-9]/}"
+        [ -z "$ext" ] && ext="png"
+        mkdir -p "$CACHE_DIR"
+        out="$CACHE_DIR/${id}.${ext}"
+        if [ ! -f "$out" ]; then
+            printf '%s\t\n' "$id" | cliphist decode > "$out"
+        fi
+        printf '%s\n' "$out"
+        ;;
+    delete)
+        [ -n "$id" ] || exit 1
+        printf '%s\t\n' "$id" | cliphist delete
+        rm -f "$CACHE_DIR/${id}."*
+        ;;
+    wipe)
+        cliphist wipe
+        rm -rf "$CACHE_DIR"
+        ;;
+    *)
+        echo "Usage: paradox-clip {copy|text|image|delete|wipe} [id] [ext]" >&2
+        exit 1
+        ;;
+esac

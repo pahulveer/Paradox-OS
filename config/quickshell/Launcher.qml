@@ -21,13 +21,177 @@ PanelWindow {
         target: "launcher"
         function toggle(): void { ShellState.toggleLauncher(""); }
         function close(): void { ShellState.closeLauncher(); }
-        function setTab(t: string): void { root.activeTab = t; root.selectedIndex = 0; }
+        function setTab(t: string): void {
+            root.activeTab = t;
+            root.selectedIndex = 0;
+            root.confirmWipe = false;
+            if (t === "clipboard") root.loadClipboard();
+        }
         function setQuery(q: string): void { searchInput.text = q; root.selectedIndex = 0; }
         function move(delta: int): void { root.moveSelection(delta); }
+        function toggleClipboard(): void {
+            if (ShellState.launcherOpen && root.activeTab === "clipboard") {
+                ShellState.closeLauncher();
+            } else {
+                root.openClipboardTab();
+            }
+        }
+        function openClipboard(): void {
+            root.openClipboardTab();
+        }
     }
 
     property int selectedIndex: 0
-    property string activeTab: ShellState.launcherFilter || "all" // "all" | "apps" | "files" | "actions"
+    property string activeTab: ShellState.launcherFilter || "all" // "all" | "apps" | "files" | "actions" | "clipboard"
+    property var clipboardItems: []
+    property string clipPreviewText: ""
+    property string clipPreviewImagePath: ""
+    property bool confirmWipe: false
+    property string _pendingPreviewId: ""
+    readonly property string paradoxClipBin: Quickshell.env("HOME") + "/.local/bin/paradox-clip"
+
+    function openClipboardTab() {
+        if (ShellState.locked) return;
+        ShellState.launcherFilter = "clipboard";
+        ShellState.closeAll("launcher");
+        ShellState.launcherOpen = true;
+        root.activeTab = "clipboard";
+        searchInput.text = "";
+        root.selectedIndex = 0;
+        root.confirmWipe = false;
+        searchInput.forceActiveFocus();
+        root.loadClipboard();
+    }
+
+    function loadClipboard() {
+        clipListProc.running = false;
+        clipListProc.running = true;
+    }
+
+    function refreshClipPreview() {
+        const item = root.selectedItem;
+        if (root.activeTab !== "clipboard" || !item || item.kind !== "clipboard") {
+            root.clipPreviewText = "";
+            root.clipPreviewImagePath = "";
+            root._pendingPreviewId = "";
+            return;
+        }
+        root._pendingPreviewId = item.id;
+        clipPreviewProc.running = false;
+        if (item.isImage) {
+            root.clipPreviewText = "";
+            clipPreviewProc.command = [root.paradoxClipBin, "image", item.id, item.imageExt || "png"];
+        } else {
+            root.clipPreviewImagePath = "";
+            clipPreviewProc.command = [root.paradoxClipBin, "text", item.id];
+        }
+        clipPreviewProc.running = true;
+    }
+
+    function deleteClipboardItem(item) {
+        if (!item || item.kind !== "clipboard") return;
+        clipDeleteProc.running = false;
+        clipDeleteProc.command = [root.paradoxClipBin, "delete", item.id];
+        clipDeleteProc.running = true;
+    }
+
+    function wipeClipboard() {
+        clipWipeProc.running = false;
+        clipWipeProc.running = true;
+    }
+
+    onSelectedItemChanged: {
+        root.confirmWipe = false;
+        root.refreshClipPreview();
+    }
+
+    onActiveTabChanged: {
+        root.confirmWipe = false;
+        if (root.activeTab === "clipboard") {
+            root.loadClipboard();
+            root.refreshClipPreview();
+        } else {
+            root.clipPreviewText = "";
+            root.clipPreviewImagePath = "";
+        }
+    }
+
+    Process {
+        id: clipListProc
+        command: ["cliphist", "list"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const lines = this.text.split("\n");
+                const parsed = [];
+                const imgRe = /^\[\[ binary data .*?\b(png|jpe?g|webp|bmp|gif)\b/i;
+                for (let i = 0; i < lines.length; i++) {
+                    const line = lines[i];
+                    if (!line) continue;
+                    const tabIdx = line.indexOf("\t");
+                    if (tabIdx <= 0) continue;
+                    const id = line.slice(0, tabIdx).trim();
+                    const preview = line.slice(tabIdx + 1);
+                    const m = preview.match(imgRe);
+                    const isImage = m !== null;
+                    let imageExt = isImage ? m[1].toLowerCase() : "";
+                    if (imageExt === "jpeg") imageExt = "jpg";
+                    parsed.push({
+                        kind: "clipboard",
+                        id: id,
+                        preview: preview,
+                        isImage: isImage,
+                        imageExt: imageExt,
+                        title: preview,
+                        subtitle: isImage ? ("Image · " + imageExt.toUpperCase()) : "Text snippet",
+                        categoryLabel: "Clipboard",
+                        icon: "clipboard",
+                        desktopIcon: ""
+                    });
+                }
+                root.clipboardItems = parsed;
+                if (root.selectedIndex >= root.results.length) {
+                    root.selectedIndex = Math.max(0, root.results.length - 1);
+                }
+                root.refreshClipPreview();
+            }
+        }
+    }
+
+    Process {
+        id: clipPreviewProc
+        command: [root.paradoxClipBin, "text", ""]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const item = root.selectedItem;
+                if (!item || item.kind !== "clipboard" || item.id !== root._pendingPreviewId) return;
+                if (item.isImage) {
+                    root.clipPreviewImagePath = this.text.trim();
+                    root.clipPreviewText = "";
+                } else {
+                    root.clipPreviewText = this.text;
+                    root.clipPreviewImagePath = "";
+                }
+            }
+        }
+    }
+
+    Process {
+        id: clipDeleteProc
+        command: [root.paradoxClipBin, "delete", ""]
+        onExited: root.loadClipboard()
+    }
+
+    Process {
+        id: clipWipeProc
+        command: [root.paradoxClipBin, "wipe"]
+        onExited: {
+            root.clipboardItems = [];
+            root.clipPreviewText = "";
+            root.clipPreviewImagePath = "";
+            root.confirmWipe = false;
+            root.selectedIndex = 0;
+        }
+    }
 
     readonly property var builtinActions: [
         { kind: "action", icon: "spaces",       title: "Your spaces overview",    subtitle: "Super + W · Switch and move windows", act1: "Open spaces",     act2: "Workspaces prefs", run: () => ShellState.toggleSpaces(), alt: () => ShellState.openSettings("Workspaces") },
@@ -113,6 +277,17 @@ PanelWindow {
             }
         }
 
+        // 4. Clipboard History
+        if (tab === "clipboard") {
+            const clips = root.clipboardItems || [];
+            for (let i = 0; i < clips.length; i++) {
+                const c = clips[i];
+                if (q.length === 0 || c.preview.toLowerCase().includes(q) || (c.isImage && "image".includes(q))) {
+                    out.push(c);
+                }
+            }
+        }
+
         return out;
     }
 
@@ -129,6 +304,9 @@ PanelWindow {
             if (item.actionObj.icon !== "capture") ShellState.closeLauncher();
         } else if (item.kind === "file" && item.filePath) {
             Quickshell.execDetached(["sh", "-c", "xdg-open \"" + item.filePath.replace(/"/g, '\\"') + "\" 2>/dev/null || foot -e less \"" + item.filePath.replace(/"/g, '\\"') + "\""]);
+            ShellState.closeLauncher();
+        } else if (item.kind === "clipboard" && item.id) {
+            Quickshell.execDetached([root.paradoxClipBin, "copy", item.id]);
             ShellState.closeLauncher();
         }
     }
@@ -159,7 +337,9 @@ PanelWindow {
                 root.activeTab = ShellState.launcherFilter || "all";
                 searchInput.text = "";
                 root.selectedIndex = 0;
+                root.confirmWipe = false;
                 searchInput.forceActiveFocus();
+                if (root.activeTab === "clipboard") root.loadClipboard();
             }
         }
         function onLauncherFilterChanged() {
@@ -244,9 +424,17 @@ PanelWindow {
                             Keys.onUpPressed: root.moveSelection(-1)
                             Keys.onDownPressed: root.moveSelection(1)
                             Keys.onTabPressed: {
-                                const tabs = ["all", "apps", "files", "actions"];
+                                const tabs = ["all", "apps", "files", "actions", "clipboard"];
                                 root.activeTab = tabs[(tabs.indexOf(root.activeTab) + 1) % tabs.length];
                                 root.selectedIndex = 0;
+                            }
+                            Keys.onPressed: (event) => {
+                                if (event.key === Qt.Key_Delete && (event.modifiers & Qt.ShiftModifier)) {
+                                    if (root.activeTab === "clipboard" && root.selectedItem && root.selectedItem.kind === "clipboard") {
+                                        root.deleteClipboardItem(root.selectedItem);
+                                        event.accepted = true;
+                                    }
+                                }
                             }
                             Keys.onReturnPressed: root.executePrimary(root.selectedItem)
                             Keys.onEnterPressed: root.executePrimary(root.selectedItem)
@@ -286,10 +474,11 @@ PanelWindow {
 
                     Repeater {
                         model: [
-                            { id: "all",     label: "All results" },
-                            { id: "apps",    label: "Applications" },
-                            { id: "files",   label: "Files" },
-                            { id: "actions", label: "Actions" }
+                            { id: "all",       label: "All results" },
+                            { id: "apps",      label: "Applications" },
+                            { id: "files",     label: "Files" },
+                            { id: "actions",   label: "Actions" },
+                            { id: "clipboard", label: "Clipboard" }
                         ]
                         delegate: Item {
                             id: tabItem
@@ -403,6 +592,8 @@ PanelWindow {
                                 Text {
                                     Layout.fillWidth: true
                                     text: rowCard.modelData.title || ""
+                                    textFormat: Text.PlainText
+                                    maximumLineCount: 1
                                     color: rowCard.selected ? Theme.textOnChalk : Theme.textBone
                                     font.family: Theme.fontUI
                                     font.pixelSize: 14
@@ -414,10 +605,33 @@ PanelWindow {
                                 Text {
                                     Layout.fillWidth: true
                                     text: rowCard.modelData.subtitle || ""
+                                    textFormat: Text.PlainText
+                                    maximumLineCount: 1
                                     color: rowCard.selected ? Theme.textMutedOnChalk : Theme.textMuted
                                     font.family: Theme.fontUI
                                     font.pixelSize: 11
                                     elide: Text.ElideRight
+                                    renderType: Text.NativeRendering
+                                }
+                            }
+
+                            Rectangle {
+                                visible: rowCard.modelData.kind === "clipboard"
+                                Layout.preferredWidth: clipBadgeTxt.implicitWidth + 10
+                                Layout.preferredHeight: 18
+                                radius: 5
+                                color: rowCard.selected ? "#1F1D3029" : Theme.bgTileAlt
+                                border.width: 1
+                                border.color: rowCard.selected ? "transparent" : Theme.borderHairline
+                                Text {
+                                    id: clipBadgeTxt
+                                    anchors.centerIn: parent
+                                    text: rowCard.modelData.isImage ? "IMG" : "TXT"
+                                    textFormat: Text.PlainText
+                                    color: rowCard.selected ? Theme.textOnChalk : Theme.textMuted
+                                    font.family: Theme.fontMono
+                                    font.pixelSize: 9
+                                    font.weight: Font.Medium
                                     renderType: Text.NativeRendering
                                 }
                             }
@@ -473,6 +687,7 @@ PanelWindow {
                         anchors.fill: parent
                         anchors.margins: 16
                         spacing: 10
+                        visible: root.activeTab !== "clipboard"
 
                         Rectangle {
                             Layout.preferredWidth: 38
@@ -490,6 +705,7 @@ PanelWindow {
                         Text {
                             Layout.fillWidth: true
                             text: root.selectedItem ? root.selectedItem.title : ""
+                            textFormat: Text.PlainText
                             color: Theme.textBone
                             font.family: Theme.fontUI
                             font.pixelSize: 16
@@ -501,6 +717,7 @@ PanelWindow {
                         Text {
                             Layout.fillWidth: true
                             text: root.selectedItem ? ((root.selectedItem.categoryLabel || "Item") + " · " + (root.selectedItem.subtitle || "")) : ""
+                            textFormat: Text.PlainText
                             color: Theme.textMuted
                             font.family: Theme.fontUI
                             font.pixelSize: 11
@@ -510,7 +727,7 @@ PanelWindow {
 
                         Text {
                             Layout.topMargin: 8
-                            text: "APP ACTIONS"
+                            text: (root.activeTab === "actions" || (root.selectedItem && root.selectedItem.kind === "action")) ? "ACTION DETAILS" : "APP ACTIONS"
                             color: Theme.textDim
                             font.family: Theme.fontMono
                             font.pixelSize: 10
@@ -579,6 +796,163 @@ PanelWindow {
                         }
 
                         Item { Layout.fillHeight: true }
+                    }
+
+                    // Clipboard Preview & Actions Pane
+                    ColumnLayout {
+                        anchors.fill: parent
+                        anchors.margins: 14
+                        spacing: 8
+                        visible: root.activeTab === "clipboard" && root.selectedItem !== null
+
+                        Text {
+                            text: "CLIPBOARD PREVIEW"
+                            color: Theme.textDim
+                            font.family: Theme.fontMono
+                            font.pixelSize: 10
+                            font.letterSpacing: 1.0
+                            renderType: Text.NativeRendering
+                        }
+
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            radius: 10
+                            color: Theme.bgTileAlt
+                            border.width: 1
+                            border.color: Theme.borderHairline
+                            clip: true
+
+                            Flickable {
+                                anchors.fill: parent
+                                anchors.margins: 10
+                                visible: root.selectedItem !== null && !root.selectedItem.isImage
+                                contentWidth: width
+                                contentHeight: clipPreviewTxt.implicitHeight
+                                clip: true
+                                boundsBehavior: Flickable.StopAtBounds
+
+                                Text {
+                                    id: clipPreviewTxt
+                                    width: parent.width
+                                    text: root.clipPreviewText
+                                    textFormat: Text.PlainText
+                                    wrapMode: Text.WrapAnywhere
+                                    color: Theme.textBone
+                                    font.family: Theme.fontMono
+                                    font.pixelSize: 11
+                                    renderType: Text.NativeRendering
+                                }
+                            }
+
+                            Image {
+                                anchors.fill: parent
+                                anchors.margins: 8
+                                visible: !!(root.selectedItem && root.selectedItem.isImage) && root.clipPreviewImagePath.length > 0
+                                source: root.clipPreviewImagePath.length > 0 ? ("file://" + root.clipPreviewImagePath) : ""
+                                fillMode: Image.PreserveAspectFit
+                                asynchronous: true
+                            }
+                        }
+
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 32
+                            radius: 10
+                            color: clipCopyMouse.containsMouse ? Theme.bgTileHover : Theme.bgTileAlt
+                            border.width: 1
+                            border.color: Theme.borderHairline
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: 12
+                                anchors.rightMargin: 12
+                                Text {
+                                    text: "Copy to clipboard"
+                                    textFormat: Text.PlainText
+                                    color: Theme.textBone
+                                    font.family: Theme.fontUI
+                                    font.pixelSize: 12
+                                    renderType: Text.NativeRendering
+                                }
+                                Item { Layout.fillWidth: true }
+                                Text { text: "↵"; color: Theme.textSecondary; font.family: Theme.fontMono; font.pixelSize: 11 }
+                            }
+                            MouseArea {
+                                id: clipCopyMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: root.executePrimary(root.selectedItem)
+                            }
+                        }
+
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 32
+                            radius: 10
+                            color: clipDelMouse.containsMouse ? Theme.bgTileHover : Theme.bgTileAlt
+                            border.width: 1
+                            border.color: Theme.borderHairline
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: 12
+                                anchors.rightMargin: 12
+                                Text {
+                                    text: "Delete entry"
+                                    textFormat: Text.PlainText
+                                    color: Theme.textBone
+                                    font.family: Theme.fontUI
+                                    font.pixelSize: 12
+                                    renderType: Text.NativeRendering
+                                }
+                                Item { Layout.fillWidth: true }
+                                Text { text: "⇧Del"; color: Theme.textSecondary; font.family: Theme.fontMono; font.pixelSize: 10 }
+                            }
+                            MouseArea {
+                                id: clipDelMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: root.deleteClipboardItem(root.selectedItem)
+                            }
+                        }
+
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 32
+                            radius: 10
+                            color: clipWipeMouse.containsMouse ? Theme.bgTileHover : Theme.bgTileAlt
+                            border.width: 1
+                            border.color: root.confirmWipe ? Theme.accent : Theme.borderHairline
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: 12
+                                anchors.rightMargin: 12
+                                Text {
+                                    text: root.confirmWipe ? "Confirm clear all?" : "Clear all history"
+                                    textFormat: Text.PlainText
+                                    color: root.confirmWipe ? Theme.accent : Theme.textMuted
+                                    font.family: Theme.fontUI
+                                    font.pixelSize: 12
+                                    renderType: Text.NativeRendering
+                                }
+                                Item { Layout.fillWidth: true }
+                                Text { text: "→"; color: root.confirmWipe ? Theme.accent : Theme.textSecondary; font.pixelSize: 12 }
+                            }
+                            MouseArea {
+                                id: clipWipeMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    if (root.confirmWipe) {
+                                        root.wipeClipboard();
+                                    } else {
+                                        root.confirmWipe = true;
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }

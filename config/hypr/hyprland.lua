@@ -113,3 +113,6 @@ hl.window_rule({ match = { class = "^(paradox-tui)$" }, float = true, center = t
 hl.window_rule({ match = { class = "^(org\\.pulseaudio\\.pavucontrol|pavucontrol|blueman-manager)$" }, float = true, center = true, size = "760 520" })
 hl.window_rule({ match = { class = "^(org\\.gnome\\.Calculator|swappy)$" }, float = true, center = true })
 hl.window_rule({ match = { class = "^(org\\.gnome\\.Loupe)$" }, float = true, center = true, size = "980 680" })
+
+-- Paradox OS Clipboard History (Super + V)
+hl.bind("SUPER + V", hl.dsp.exec_cmd("qs ipc call launcher toggleClipboard"))
