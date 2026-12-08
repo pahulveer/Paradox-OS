@@ -65,3 +65,7 @@ else
 fi
 
 echo "Paradox OS installation complete. Reboot to launch into Hyprland."
+
+echo "==> [Extra] Setting up Windows compatibility & bare-metal GPU hooks..."
+"$REPO/bin/paradox-compat-setup"
+"$REPO/bin/paradox-gpu-setup"

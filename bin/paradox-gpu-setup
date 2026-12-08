@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if systemd-detect-virt -q; then
+    echo "VM detected ($(systemd-detect-virt)): keeping VMware SVGA3D defaults."
+    exit 0
+fi
+
+if lspci | grep -qi "NVIDIA"; then
+    echo "Bare-metal NVIDIA GPU detected. Installing RPM Fusion akmod-nvidia..."
+    sudo dnf install -y akmod-nvidia xorg-x11-drv-nvidia-cuda
+
+    echo "Waiting for kernel module build (this can take up to 5 minutes)..."
+    until modinfo -F version nvidia >/dev/null 2>&1; do
+        sleep 5
+    done
+    echo "NVIDIA module built: $(modinfo -F version nvidia)"
+
+    grep -q 'LIBVA_DRIVER_NAME' "$HOME/.config/hypr/hyprland.lua" || cat << 'HYPR' >> "$HOME/.config/hypr/hyprland.lua"
+
+-- Bare-metal NVIDIA Wayland compatibility
+hl.env("LIBVA_DRIVER_NAME", "nvidia")
+hl.env("GBM_BACKEND", "nvidia-drm")
+hl.env("__GLX_VENDOR_LIBRARY_NAME", "nvidia")
+HYPR
+else
+    echo "Bare-metal AMD/Intel GPU detected: Fedora Mesa drivers are ready out of the box."
+fi
