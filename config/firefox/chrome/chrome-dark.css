@@ -1,0 +1,28 @@
+:root {
+    --paradox-bg: #0f1412;
+    --paradox-surface: #151c19;
+    --paradox-elevated: #1c2420;
+    --paradox-border: #25302b;
+    --paradox-text: #eceae4;
+    --paradox-muted: #86948d;
+    --paradox-accent: #8fb89f;
+    --lwt-accent-color: var(--paradox-bg) !important;
+    --lwt-text-color: var(--paradox-text) !important;
+    --toolbar-bgcolor: var(--paradox-bg) !important;
+    --toolbar-color: var(--paradox-text) !important;
+    --toolbar-field-background-color: var(--paradox-surface) !important;
+    --toolbar-field-color: var(--paradox-text) !important;
+    --toolbar-field-border-color: var(--paradox-border) !important;
+    --toolbar-field-focus-background-color: var(--paradox-surface) !important;
+    --toolbar-field-focus-color: var(--paradox-text) !important;
+    --toolbar-field-focus-border-color: var(--paradox-accent) !important;
+    --toolbarbutton-hover-background: var(--paradox-elevated) !important;
+    --toolbarbutton-active-background: #25302b !important;
+    --tab-selected-bgcolor: var(--paradox-surface) !important;
+    --tab-selected-textcolor: var(--paradox-text) !important;
+    --chrome-content-separator-color: rgba(236, 234, 228, 0.07) !important;
+    --arrowpanel-background: var(--paradox-surface) !important;
+    --arrowpanel-color: var(--paradox-text) !important;
+    --arrowpanel-border-color: var(--paradox-border) !important;
+    --focus-outline-color: var(--paradox-accent) !important;
+}

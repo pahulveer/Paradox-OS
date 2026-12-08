@@ -8,22 +8,22 @@ $character"""
 style = "bold #ECEAE4"
 truncation_length = 3
 truncation_symbol = "…/"
-read_only = " "
-read_only_style = "#FF643B"
+read_only = " 󰌾"
+read_only_style = "#D47A6A"
 
 [git_branch]
 format = " [$branch]($style)"
-style = "#7E828C"
+style = "#86948D"
 
 [git_status]
 format = "([$all_status$ahead_behind]($style))"
-style = "#FF643B"
+style = "#8FB89F"
 
 [cmd_duration]
 min_time = 1500
 format = " [$duration]($style)"
-style = "#7E828C"
+style = "#86948D"
 
 [character]
-success_symbol = "[❯](#FF643B)"
-error_symbol = "[✕](#FF643B)"
+success_symbol = "[❯](#8FB89F)"
+error_symbol = "[✕](#D47A6A)"

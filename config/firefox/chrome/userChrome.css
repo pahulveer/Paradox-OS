@@ -1,13 +1,14 @@
+@import url("active-chrome.css");
 /* Paradox OS — Minimal Void/Bone Theme for Firefox */
 
 :root {
-    --paradox-bg: #0c0d10;
-    --paradox-surface: #14161b;
-    --paradox-elevated: #1b1e25;
-    --paradox-border: #262a34;
-    --paradox-text: #eceae4;
-    --paradox-muted: #7e828c;
-    --paradox-accent: #ff643b;
+    --paradox-bg: var(--paradox-bg);
+    --paradox-surface: var(--paradox-surface);
+    --paradox-elevated: var(--paradox-elevated);
+    --paradox-border: var(--paradox-border);
+    --paradox-text: var(--paradox-text);
+    --paradox-muted: var(--paradox-muted);
+    --paradox-accent: var(--paradox-accent);
 
     /* Core Firefox theme tokens */
     --lwt-accent-color: var(--paradox-bg) !important;

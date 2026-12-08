@@ -9,7 +9,7 @@ if [ "${1:-region}" = "full" ]; then
     wl-copy < "$FILE"
     notify-send -a "Paradox Capture" "Full Screenshot Saved" "$FILE (copied to clipboard)"
 else
-    GEOM="$(slurp -b '#0C0D10AA' -c '#FF643BFF' -w 1)" || exit 0
+    GEOM="$(slurp -b '#0F1412AA' -c '#8FB89FFF' -w 1)" || exit 0
     grim -g "$GEOM" - | tee "$FILE" | wl-copy
     notify-send -a "Paradox Capture" "Selection Copied" "Opening Swappy annotator..."
     swappy -f "$FILE" -o "$FILE"

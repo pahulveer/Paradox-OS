@@ -8,21 +8,18 @@ case "$MODE" in
 esac
 
 STATE_DIR="$HOME/.config/paradox"
+FF_CHROME="$HOME/Paradox-OS/config/firefox/chrome"
 mkdir -p "$STATE_DIR"
 printf '%s\n' "$MODE" > "$STATE_DIR/theme-mode"
 
 if [ "$MODE" = "light" ]; then
-    # GTK3 / GTK4 / XDG Portal (auto-updates Nautilus, Loupe, VS Code)
     gsettings set org.gnome.desktop.interface color-scheme 'prefer-light'
     gsettings set org.gnome.desktop.interface gtk-theme 'adw-gtk3'
     gsettings set org.gnome.desktop.interface icon-theme 'Papirus-Light'
     ln -sfn gtk-light.css "$HOME/.config/gtk-3.0/active.css"
     ln -sfn gtk-light.css "$HOME/.config/gtk-4.0/active.css"
-
-    # Qt6 / Qt5
     ln -sfn "$HOME/.config/qt6ct/colors/paradox-chalk.conf" "$STATE_DIR/qt-active.conf"
-
-    # foot terminal (new windows + live SIGUSR2 to running instances)
+    [ -d "$FF_CHROME" ] && ln -sfn chrome-light.css "$FF_CHROME/active-chrome.css"
     printf '[main]\ninitial-color-theme=light\n' > "$STATE_DIR/foot-mode.ini"
     pkill -USR2 -x foot 2>/dev/null || true
 else
@@ -31,12 +28,10 @@ else
     gsettings set org.gnome.desktop.interface icon-theme 'Papirus-Dark'
     ln -sfn gtk-dark.css "$HOME/.config/gtk-3.0/active.css"
     ln -sfn gtk-dark.css "$HOME/.config/gtk-4.0/active.css"
-
     ln -sfn "$HOME/.config/qt6ct/colors/paradox-void.conf" "$STATE_DIR/qt-active.conf"
-
+    [ -d "$FF_CHROME" ] && ln -sfn chrome-dark.css "$FF_CHROME/active-chrome.css"
     printf '[main]\ninitial-color-theme=dark\n' > "$STATE_DIR/foot-mode.ini"
     pkill -USR1 -x foot 2>/dev/null || true
 fi
 
-# Live-reload all running Neovim instances via SIGUSR1
 pkill -USR1 -x nvim 2>/dev/null || true

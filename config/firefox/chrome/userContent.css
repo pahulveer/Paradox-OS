@@ -3,35 +3,35 @@
 @-moz-document url("about:newtab"), url("about:home"), url("about:blank"), url("about:privatebrowsing") {
     :root,
     body {
-        background-color: #0c0d10 !important;
+        background-color: #0f1412 !important;
         color: #eceae4 !important;
         font-family: "Manrope", sans-serif !important;
-        --newtab-background-color: #0c0d10 !important;
-        --newtab-background-color-secondary: #14161b !important;
+        --newtab-background-color: #0f1412 !important;
+        --newtab-background-color-secondary: #151c19 !important;
         --newtab-text-primary-color: #eceae4 !important;
-        --newtab-text-secondary-color: #7e828c !important;
-        --newtab-primary-action-background: #ff643b !important;
-        --newtab-border-color: #262a34 !important;
+        --newtab-text-secondary-color: #86948d !important;
+        --newtab-primary-action-background: #8fb89f !important;
+        --newtab-border-color: #25302b !important;
     }
 
     .search-wrapper .search-handoff-button,
     .search-wrapper input {
-        background-color: #14161b !important;
-        border: 1px solid #262a34 !important;
+        background-color: #151c19 !important;
+        border: 1px solid #25302b !important;
         border-radius: 10px !important;
         box-shadow: none !important;
         color: #eceae4 !important;
     }
 
     .top-site-outer .tile {
-        background-color: #14161b !important;
-        border: 1px solid #262a34 !important;
+        background-color: #151c19 !important;
+        border: 1px solid #25302b !important;
         border-radius: 10px !important;
         box-shadow: none !important;
     }
 
     .top-site-outer:hover .tile {
-        border-color: #ff643b !important;
+        border-color: #8fb89f !important;
     }
 
     .wordmark {
@@ -42,5 +42,5 @@
 /* Slim dark scrollbars on dark pages */
 :root {
     scrollbar-width: thin;
-    scrollbar-color: #262a34 #0c0d10;
+    scrollbar-color: #25302b #0f1412;
 }
