@@ -8,10 +8,12 @@ active_ws() {
     hyprctl activeworkspace -j | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])'
 }
 
-norm_addr() {
-    local a="${1#address:}"
-    a="${a#0x}"
-    printf '0x%s' "$a"
+is_fullscreen() {
+    hyprctl activewindow -j | python3 -c '
+import json, sys
+d = json.load(sys.stdin)
+print(1 if (d.get("fullscreen", 0) != 0 or d.get("fullscreenClient", 0) != 0) else 0)
+' 2>/dev/null || echo 0
 }
 
 case "$cmd" in
@@ -21,9 +23,8 @@ case "$cmd" in
     restore)
         [ -n "$arg" ] || exit 1
         ws="$(active_ws)"
-        addr="$(norm_addr "$arg")"
-        hyprctl dispatch "hl.dsp.window.move({ workspace = ${ws}, window = 'address:${addr}', follow = false })" >/dev/null
-        hyprctl dispatch "hl.dsp.focus({ window = 'address:${addr}' })" >/dev/null
+        hyprctl dispatch "hl.dsp.window.move({ workspace = ${ws}, window = 'address:${arg}', follow = false })" >/dev/null
+        hyprctl dispatch "hl.dsp.focus({ window = 'address:${arg}' })" >/dev/null
         ;;
     restore-last)
         addr="$(hyprctl clients -j | python3 -c '
@@ -33,34 +34,35 @@ print(mins[-1]["address"] if mins else "")
 ')"
         [ -n "$addr" ] || exit 0
         ws="$(active_ws)"
-        addr="$(norm_addr "$addr")"
         hyprctl dispatch "hl.dsp.window.move({ workspace = ${ws}, window = 'address:${addr}', follow = false })" >/dev/null
         hyprctl dispatch "hl.dsp.focus({ window = 'address:${addr}' })" >/dev/null
         ;;
+    unfullscreen)
+        hyprctl dispatch 'hl.dsp.window.fullscreen_state({ internal = 0, client = 0, action = "set" })' >/dev/null
+        ;;
     expand)
-        mode="$(hyprctl activewindow -j | python3 -c 'import json,sys; print(json.load(sys.stdin).get("fullscreen", 0))' 2>/dev/null || echo 0)"
-        if [ "$mode" = "2" ]; then
-            hyprctl dispatch 'hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" })' >/dev/null
-        elif [ "$mode" = "3" ]; then
-            hyprctl dispatch 'hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" })' >/dev/null
-            hyprctl dispatch 'hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" })' >/dev/null
+        if [ "$(is_fullscreen)" = "1" ]; then
+            hyprctl dispatch 'hl.dsp.window.fullscreen_state({ internal = 0, client = 0, action = "set" })' >/dev/null
         else
-            hyprctl dispatch 'hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" })' >/dev/null
+            hyprctl dispatch 'hl.dsp.window.fullscreen({ mode = "maximized", action = "set" })' >/dev/null
         fi
         ;;
     fullscreen)
-        hyprctl dispatch 'hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" })' >/dev/null
+        if [ "$(is_fullscreen)" = "1" ]; then
+            hyprctl dispatch 'hl.dsp.window.fullscreen_state({ internal = 0, client = 0, action = "set" })' >/dev/null
+        else
+            hyprctl dispatch 'hl.dsp.window.fullscreen({ mode = "fullscreen", action = "set" })' >/dev/null
+        fi
         ;;
     close)
         if [ -n "$arg" ]; then
-            addr="$(norm_addr "$arg")"
-            hyprctl dispatch "hl.dsp.window.close({ window = 'address:${addr}' })" >/dev/null
+            hyprctl dispatch "hl.dsp.window.close({ window = 'address:${arg}' })" >/dev/null
         else
             hyprctl dispatch 'hl.dsp.window.close()' >/dev/null
         fi
         ;;
     *)
-        echo "Usage: paradox-winctl {minimize|restore <addr>|restore-last|expand|fullscreen|close [addr]}" >&2
+        echo "Usage: paradox-winctl {minimize|restore <addr>|restore-last|expand|fullscreen|unfullscreen|close [addr]}" >&2
         exit 1
         ;;
 esac

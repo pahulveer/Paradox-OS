@@ -134,40 +134,43 @@ hl.bind("SUPER + V", hl.dsp.exec_cmd("qs ipc call launcher toggleClipboard"))
 -- Native Wayland rendering for VS Code & Electron apps
 hl.env("ELECTRON_OZONE_PLATFORM_HINT", "auto")
 
--- Paradox OS Window Resize & Fullscreen Controls
-local BIN = os.getenv("HOME") .. "/.local/bin"
-hl.env("PATH", BIN .. ":" .. (os.getenv("PATH") or "/usr/local/bin:/usr/bin:/bin"))
+
+-- Paradox OS Clean Resize & Fullscreen Block
+local PARADOX_BIN = os.getenv("HOME") .. "/.local/bin"
 
 hl.config({
     general = {
+        layout = "dwindle",
+        border_size = 2,
         resize_on_border = true,
-        extend_border_grab_area = 16,
+        extend_border_grab_area = 20,
         hover_icon_on_border = true,
     },
 })
 
--- Free mouse move & resize (works on both tiled splits and floating windows)
-hl.bind("SUPER + mouse:272", hl.dsp.window.drag(), { mouse = true })
-hl.bind("SUPER + mouse:273", hl.dsp.window.resize(), { mouse = true })
+-- Move & resize windows (ALT works reliably inside VMware; SUPER works on bare metal)
 hl.bind("ALT + mouse:272", hl.dsp.window.drag(), { mouse = true })
 hl.bind("ALT + mouse:273", hl.dsp.window.resize(), { mouse = true })
+hl.bind("SUPER + mouse:272", hl.dsp.window.drag(), { mouse = true })
+hl.bind("SUPER + mouse:273", hl.dsp.window.resize(), { mouse = true })
 
--- Toggle floating so any window can be dragged & resized freely anywhere
+-- Float/tile toggle (float a single window to resize it freely anywhere)
 hl.bind("SUPER + T", hl.dsp.window.float({ action = "toggle" }))
 
--- Precision keyboard resize (hold Super + Ctrl + Arrow keys)
-hl.bind("SUPER + CTRL + right", hl.dsp.window.resize({ x = 40, y = 0, relative = true }), { repeating = true })
-hl.bind("SUPER + CTRL + left",  hl.dsp.window.resize({ x = -40, y = 0, relative = true }), { repeating = true })
-hl.bind("SUPER + CTRL + down",  hl.dsp.window.resize({ x = 0, y = 40, relative = true }), { repeating = true })
-hl.bind("SUPER + CTRL + up",    hl.dsp.window.resize({ x = 0, y = -40, relative = true }), { repeating = true })
-hl.bind("SUPER + ALT + right", hl.dsp.window.resize({ x = 40, y = 0, relative = true }), { repeating = true })
-hl.bind("SUPER + ALT + left",  hl.dsp.window.resize({ x = -40, y = 0, relative = true }), { repeating = true })
-hl.bind("SUPER + ALT + down",  hl.dsp.window.resize({ x = 0, y = 40, relative = true }), { repeating = true })
-hl.bind("SUPER + ALT + up",    hl.dsp.window.resize({ x = 0, y = -40, relative = true }), { repeating = true })
+-- Keyboard resize mode: press ALT + R, resize with arrow keys, press Escape to exit
+hl.bind("ALT + R", hl.dsp.submap("resize"))
+hl.define_submap("resize", function()
+    hl.bind("right", hl.dsp.window.resize({ x = 40, y = 0, relative = true }), { repeating = true })
+    hl.bind("left",  hl.dsp.window.resize({ x = -40, y = 0, relative = true }), { repeating = true })
+    hl.bind("down",  hl.dsp.window.resize({ x = 0, y = 40, relative = true }), { repeating = true })
+    hl.bind("up",    hl.dsp.window.resize({ x = 0, y = -40, relative = true }), { repeating = true })
+    hl.bind("Escape", hl.dsp.submap("reset"))
+end)
 
--- Reliable Minimize, Smart Expand/Un-fullscreen, True Fullscreen, and Close
-hl.bind("SUPER + M", hl.dsp.exec_cmd(BIN .. "/paradox-winctl minimize"))
-hl.bind("SUPER + ALT + M", hl.dsp.exec_cmd(BIN .. "/paradox-winctl restore-last"))
-hl.bind("SUPER + F", hl.dsp.exec_cmd(BIN .. "/paradox-winctl expand"))
-hl.bind("SUPER + SHIFT + F", hl.dsp.exec_cmd(BIN .. "/paradox-winctl fullscreen"))
+-- Reliable Maximize, Fullscreen, and Emergency Escape
+hl.bind("SUPER + M", hl.dsp.exec_cmd(PARADOX_BIN .. "/paradox-winctl minimize"))
+hl.bind("SUPER + ALT + M", hl.dsp.exec_cmd(PARADOX_BIN .. "/paradox-winctl restore-last"))
+hl.bind("SUPER + F", hl.dsp.exec_cmd(PARADOX_BIN .. "/paradox-winctl expand"))
+hl.bind("SUPER + SHIFT + F", hl.dsp.exec_cmd(PARADOX_BIN .. "/paradox-winctl fullscreen"))
+hl.bind("SUPER + Escape", hl.dsp.exec_cmd(PARADOX_BIN .. "/paradox-winctl unfullscreen"))
 hl.bind("SUPER + Q", hl.dsp.window.close())
