@@ -116,3 +116,6 @@ hl.window_rule({ match = { class = "^(org\\.gnome\\.Loupe)$" }, float = true, ce
 
 -- Paradox OS Clipboard History (Super + V)
 hl.bind("SUPER + V", hl.dsp.exec_cmd("qs ipc call launcher toggleClipboard"))
+
+-- Native Wayland rendering for VS Code & Electron apps
+hl.env("ELECTRON_OZONE_PLATFORM_HINT", "auto")
