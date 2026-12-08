@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPO="$(cd "$(dirname "$0")/.." && pwd)"
+REPO="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
 SRC="$REPO/config/firefox"
 
 find_profile() {
