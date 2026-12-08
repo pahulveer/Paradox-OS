@@ -149,6 +149,8 @@ hl.config({
 -- Free mouse move & resize (works on both tiled splits and floating windows)
 hl.bind("SUPER + mouse:272", hl.dsp.window.drag(), { mouse = true })
 hl.bind("SUPER + mouse:273", hl.dsp.window.resize(), { mouse = true })
+hl.bind("ALT + mouse:272", hl.dsp.window.drag(), { mouse = true })
+hl.bind("ALT + mouse:273", hl.dsp.window.resize(), { mouse = true })
 
 -- Toggle floating so any window can be dragged & resized freely anywhere
 hl.bind("SUPER + T", hl.dsp.window.float({ action = "toggle" }))
@@ -158,6 +160,10 @@ hl.bind("SUPER + CTRL + right", hl.dsp.window.resize({ x = 40, y = 0, relative =
 hl.bind("SUPER + CTRL + left",  hl.dsp.window.resize({ x = -40, y = 0, relative = true }), { repeating = true })
 hl.bind("SUPER + CTRL + down",  hl.dsp.window.resize({ x = 0, y = 40, relative = true }), { repeating = true })
 hl.bind("SUPER + CTRL + up",    hl.dsp.window.resize({ x = 0, y = -40, relative = true }), { repeating = true })
+hl.bind("SUPER + ALT + right", hl.dsp.window.resize({ x = 40, y = 0, relative = true }), { repeating = true })
+hl.bind("SUPER + ALT + left",  hl.dsp.window.resize({ x = -40, y = 0, relative = true }), { repeating = true })
+hl.bind("SUPER + ALT + down",  hl.dsp.window.resize({ x = 0, y = 40, relative = true }), { repeating = true })
+hl.bind("SUPER + ALT + up",    hl.dsp.window.resize({ x = 0, y = -40, relative = true }), { repeating = true })
 
 -- Reliable Minimize, Smart Expand/Un-fullscreen, True Fullscreen, and Close
 hl.bind("SUPER + M", hl.dsp.exec_cmd(BIN .. "/paradox-winctl minimize"))

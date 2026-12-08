@@ -38,6 +38,7 @@ Item {
         "spaces":       { fill: false, body: '<circle cx="12" cy="12" r="8"/><line x1="12" y1="4" x2="12" y2="20"/><line x1="4" y1="12" x2="20" y2="12"/>' },
         "capture":      { fill: false, body: '<path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8"/><path d="M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8"/><path d="M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16"/><path d="M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><circle cx="12" cy="12" r="2.8"/>' },
         "clipboard":    { fill: false, body: '<rect x="5" y="4.5" width="14" height="16.5" rx="2.2"/><rect x="9" y="2.5" width="6" height="3.5" rx="1"/>' },
+        "code":         { fill: false, body: '<polyline points="8 8 4 12 8 16"/><polyline points="16 8 20 12 16 16"/><line x1="14" y1="6" x2="10" y2="18"/>' },
         "window":       { fill: false, body: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><line x1="3.5" y1="9.2" x2="20.5" y2="9.2"/>' },
         "eye":          { fill: false, body: '<path d="M2.5 12s3.8-6 9.5-6 9.5 6 9.5 6-3.8 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.6"/>' },
         "eye-off":      { fill: false, body: '<path d="M3 12s3.8-6 9-6 9 6 9 6-3.8 6-9 6-9-6-9-6z"/><line x1="4" y1="4" x2="20" y2="20"/>' },
