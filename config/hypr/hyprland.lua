@@ -1,6 +1,7 @@
 hl.monitor({ output = "", mode = "1920x1080@60", position = "auto", scale = 1.5 })
 
 -- Software rasterizer required for VMware vmwgfx Wayland stability
+hl.env("XWAYLAND_NO_GLAMOR", "1")
 hl.env("QT_QUICK_BACKEND", "software")
 hl.env("QS_ICON_THEME", "Papirus-Dark")
 

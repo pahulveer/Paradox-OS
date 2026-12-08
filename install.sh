@@ -58,7 +58,8 @@ sudo systemctl enable greetd.service
 
 echo "==> [7/7] Detecting hardware environment..."
 if systemd-detect-virt -q; then
-    echo "VM detected ($(systemd-detect-virt)): keeping software cursor & VFR defaults."
+    echo "VM detected ($(systemd-detect-virt)): keeping software cursor & VFR defaults, and disabling Xwayland Glamor for SVGA3D."
+    grep -q "XWAYLAND_NO_GLAMOR" /etc/environment || echo "XWAYLAND_NO_GLAMOR=1" | sudo tee -a /etc/environment >/dev/null
 else
     echo "Bare metal detected: ready for hardware cursors, VRR, and live GPU/CPU thermals."
 fi
