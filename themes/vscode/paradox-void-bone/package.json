@@ -1,21 +1,22 @@
 {
   "name": "paradox-void-bone",
-  "displayName": "Paradox Void/Bone",
-  "description": "Minimal obsidian Void/Bone color theme for Paradox OS",
-  "version": "1.0.0",
+  "displayName": "Paradox OS Themes",
+  "description": "Void/Bone dark and Chalk/Light themes for Paradox OS",
+  "version": "1.1.0",
   "publisher": "paradox-os",
-  "engines": {
-    "vscode": "^1.80.0"
-  },
-  "categories": [
-    "Themes"
-  ],
+  "engines": { "vscode": "^1.80.0" },
+  "categories": ["Themes"],
   "contributes": {
     "themes": [
       {
         "label": "Paradox Void/Bone",
         "uiTheme": "vs-dark",
         "path": "./themes/paradox-void-bone.json"
+      },
+      {
+        "label": "Paradox Chalk/Light",
+        "uiTheme": "vs",
+        "path": "./themes/paradox-chalk-light.json"
       }
     ]
   }

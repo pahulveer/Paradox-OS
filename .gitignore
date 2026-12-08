@@ -5,3 +5,4 @@
 config/quickshell/state.json
 **/*.bak
 **/*.log
+config/gtk-*/active.css

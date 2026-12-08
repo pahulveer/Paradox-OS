@@ -28,6 +28,12 @@ Singleton {
 
     // --- Persisted Theme & Preference States (via FileView + JsonAdapter) ---
     property alias themeMode: prefsAdapter.themeMode           // "moss" | "chalk"
+    onThemeModeChanged: if (root._prefsLoaded) root.applyThemeSync()
+
+    function applyThemeSync() {
+        const isLightTheme = (root.themeMode === "chalk");
+        Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/paradox-theme-sync", isLightTheme ? "light" : "dark"]);
+    }
     property alias accentId: prefsAdapter.accentId             // "pistachio" | "terracotta" | "mist" | "orchid" | "chalk"
     property alias scalePreset: prefsAdapter.scalePreset       // "compact" | "comfortable" | "spacious"
     property alias cornerRadius: prefsAdapter.cornerRadius     // 8 | 12 | 16 | 24
@@ -441,6 +447,7 @@ Singleton {
             }
             root.applyHyprRounding();
             root.applyNightLight();
+            root.applyThemeSync();
         }
 
         onLoadFailed: error => {
@@ -449,6 +456,7 @@ Singleton {
             if (error === FileViewError.FileNotFound) {
                 writeAdapter();
             }
+            root.applyThemeSync();
         }
 
         onAdapterUpdated: {

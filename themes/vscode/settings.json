@@ -1,5 +1,7 @@
 {
-  "workbench.colorTheme": "Paradox Void/Bone",
+  "window.autoDetectColorScheme": true,
+  "workbench.preferredDarkColorTheme": "Paradox Void/Bone",
+  "workbench.preferredLightColorTheme": "Paradox Chalk/Light",
   "editor.fontFamily": "'JetBrains Mono', monospace",
   "editor.fontSize": 13.5,
   "editor.lineHeight": 22,

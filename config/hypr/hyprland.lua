@@ -85,7 +85,6 @@ hl.on("hyprland.start", function()
 end)
 
 -- Paradox OS unified GTK & Qt app theming
-hl.env("GTK_THEME", "adw-gtk3-dark")
 hl.env("QT_QPA_PLATFORM", "wayland;xcb")
 hl.env("QT_QPA_PLATFORMTHEME", "qt6ct")
 
