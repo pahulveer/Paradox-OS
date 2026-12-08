@@ -174,3 +174,8 @@ hl.bind("SUPER + F", hl.dsp.exec_cmd(PARADOX_BIN .. "/paradox-winctl expand"))
 hl.bind("SUPER + SHIFT + F", hl.dsp.exec_cmd(PARADOX_BIN .. "/paradox-winctl fullscreen"))
 hl.bind("SUPER + Escape", hl.dsp.exec_cmd(PARADOX_BIN .. "/paradox-winctl unfullscreen"))
 hl.bind("SUPER + Q", hl.dsp.window.close())
+
+-- Auto-load locally compiled hyprbars plugin
+hl.on("hyprland.start", function()
+    hl.exec_cmd("hyprctl plugin load " .. os.getenv("HOME") .. "/.local/lib/hyprland/hyprbars.so && hyprctl reload")
+end)
