@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Hyprland
 import Quickshell.Services.Mpris
 import Quickshell.Services.Notifications
 
@@ -80,6 +81,62 @@ Singleton {
     // --- Hyprland Workspaces & Windows Cache ---
     property var workspaceNames: ({ 1: "Focus", 2: "Build", 3: "Explore", 4: "System" })
     property var clientsList: []
+
+    // --- Hyprland Active & Minimized Windows (event-driven) ---
+    readonly property var activeToplevel: Hyprland.activeToplevel || null
+
+    readonly property var minimizedWindows: {
+        if (!Hyprland.toplevels || !Hyprland.toplevels.values) return [];
+        const vals = Hyprland.toplevels.values;
+        const out = [];
+        for (let i = 0; i < vals.length; i++) {
+            const t = vals[i];
+            if (t && t.workspace && t.workspace.name === "special:minimized") {
+                out.push(t);
+            }
+        }
+        return out;
+    }
+
+    readonly property var leftMinimized: {
+        const m = minimizedWindows;
+        const out = [];
+        for (let i = 0; i < m.length; i += 2) out.push(m[i]);
+        return out;
+    }
+
+    readonly property var rightMinimized: {
+        const m = minimizedWindows;
+        const out = [];
+        for (let i = 1; i < m.length; i += 2) out.push(m[i]);
+        return out;
+    }
+
+    function minimizeActiveWindow() {
+        Hyprland.dispatch("movetoworkspacesilent special:minimized");
+    }
+
+    function restoreWindow(addr) {
+        if (!addr) return;
+        const clean = ("" + addr).replace(/^0x/, "");
+        const wsId = Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 1;
+        Hyprland.dispatch("movetoworkspace " + wsId + ",address:0x" + clean);
+        Hyprland.dispatch("focuswindow address:0x" + clean);
+    }
+
+    function closeWindow(addr) {
+        if (!addr) return;
+        const clean = ("" + addr).replace(/^0x/, "");
+        Hyprland.dispatch("closewindow address:0x" + clean);
+    }
+
+    function toggleMaximizeActive() {
+        Hyprland.dispatch("fullscreen 1");
+    }
+
+    function closeActiveWindow() {
+        Hyprland.dispatch("killactive");
+    }
     property var recentFiles: []
     property var clipboardItems: []
 
@@ -688,6 +745,9 @@ Singleton {
         function toggleWheel(): void { root.toggleWheel(); }
         function captureRegion(): void { root.captureScreenshot(false); }
         function captureScreen(): void { root.captureScreenshot(true); }
+        function minimizeActive(): void { root.minimizeActiveWindow(); }
+        function toggleMaximizeActive(): void { root.toggleMaximizeActive(); }
+        function closeActive(): void { root.closeActiveWindow(); }
         function lock(): void { root.lock(); }
         function unlock(): void { root.unlock(); }
     }

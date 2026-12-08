@@ -72,6 +72,164 @@ Item {
                 }
             }
 
+            // Left-Center: Active Window Capsule & Geometric Controls (-, □, ×)
+            Rectangle {
+                id: activeWinPill
+                visible: ShellState.activeToplevel !== null
+                anchors.left: brandTxt.right
+                anchors.leftMargin: 14
+                anchors.verticalCenter: parent.verticalCenter
+                height: 30
+                width: Math.min(240, activeWinRow.implicitWidth + 18)
+                radius: 15
+                color: Theme.bgDockGlass
+                border.width: 1
+                border.color: Theme.borderHairline
+
+                RowLayout {
+                    id: activeWinRow
+                    anchors.fill: parent
+                    anchors.leftMargin: 10
+                    anchors.rightMargin: 6
+                    spacing: 6
+
+                    Text {
+                        Layout.fillWidth: true
+                        Layout.maximumWidth: 140
+                        text: {
+                            const t = ShellState.activeToplevel;
+                            if (!t) return "";
+                            return (t.title && t.title.length > 0) ? t.title : ((t.lastIpcObject && t.lastIpcObject.class) || "Window");
+                        }
+                        textFormat: Text.PlainText
+                        elide: Text.ElideRight
+                        color: Theme.textBone
+                        font.family: Theme.fontUI
+                        font.pixelSize: 11
+                        font.weight: Font.Medium
+                        renderType: Text.NativeRendering
+                    }
+
+                    // Minimize (–)
+                    Rectangle {
+                        Layout.preferredWidth: 20
+                        Layout.preferredHeight: 20
+                        radius: 10
+                        color: minBtnMouse.containsMouse ? Theme.bgTileHover : "transparent"
+                        Text {
+                            anchors.centerIn: parent
+                            text: "–"
+                            color: minBtnMouse.containsMouse ? Theme.textBone : Theme.textMuted
+                            font.family: Theme.fontMono
+                            font.pixelSize: 12
+                            renderType: Text.NativeRendering
+                        }
+                        MouseArea {
+                            id: minBtnMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: ShellState.minimizeActiveWindow()
+                        }
+                    }
+
+                    // Expand / Maximize (□)
+                    Rectangle {
+                        Layout.preferredWidth: 20
+                        Layout.preferredHeight: 20
+                        radius: 10
+                        color: maxBtnMouse.containsMouse ? Theme.bgTileHover : "transparent"
+                        Text {
+                            anchors.centerIn: parent
+                            text: "□"
+                            color: maxBtnMouse.containsMouse ? Theme.textBone : Theme.textMuted
+                            font.family: Theme.fontMono
+                            font.pixelSize: 11
+                            renderType: Text.NativeRendering
+                        }
+                        MouseArea {
+                            id: maxBtnMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: ShellState.toggleMaximizeActive()
+                        }
+                    }
+
+                    // Close (×)
+                    Rectangle {
+                        Layout.preferredWidth: 20
+                        Layout.preferredHeight: 20
+                        radius: 10
+                        color: closeBtnMouse.containsMouse ? Theme.accentCoralSoft : "transparent"
+                        Text {
+                            anchors.centerIn: parent
+                            text: "×"
+                            color: closeBtnMouse.containsMouse ? Theme.accentCoral : Theme.textMuted
+                            font.family: Theme.fontMono
+                            font.pixelSize: 13
+                            renderType: Text.NativeRendering
+                        }
+                        MouseArea {
+                            id: closeBtnMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: ShellState.closeActiveWindow()
+                        }
+                    }
+                }
+            }
+
+            // Center-Left Flanking Minimized Apps (even indices: 0, 2, 4...)
+            Row {
+                anchors.right: clockPill.left
+                anchors.rightMargin: 8
+                anchors.verticalCenter: clockPill.verticalCenter
+                spacing: 6
+                visible: ShellState.leftMinimized.length > 0
+
+                Repeater {
+                    model: ShellState.leftMinimized
+                    delegate: Rectangle {
+                        id: leftMinPill
+                        required property var modelData
+                        height: 28
+                        width: Math.min(112, leftMinTxt.implicitWidth + 18)
+                        radius: 14
+                        color: leftMinMouse.containsMouse ? Theme.bgTileHover : Theme.bgDockGlass
+                        border.width: 1
+                        border.color: leftMinMouse.containsMouse ? Theme.accent : Theme.borderHairline
+
+                        Text {
+                            id: leftMinTxt
+                            anchors.centerIn: parent
+                            width: Math.min(implicitWidth, 94)
+                            text: (modelData.lastIpcObject && modelData.lastIpcObject.class) ? modelData.lastIpcObject.class : (modelData.title || "App")
+                            textFormat: Text.PlainText
+                            elide: Text.ElideRight
+                            color: leftMinMouse.containsMouse ? Theme.textBone : Theme.textSecondary
+                            font.family: Theme.fontUI
+                            font.pixelSize: 11
+                            font.weight: Font.Medium
+                            renderType: Text.NativeRendering
+                        }
+
+                        MouseArea {
+                            id: leftMinMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: (mouse) => {
+                                if (mouse.button === Qt.MiddleButton) ShellState.closeWindow(modelData.address);
+                                else ShellState.restoreWindow(modelData.address);
+                            }
+                        }
+                    }
+                }
+            }
+
             // Center: Date & Time Pill (opens Notifications & Calendar)
             Rectangle {
                 id: clockPill
@@ -113,6 +271,55 @@ Item {
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: ShellState.toggleNotifications()
+                }
+            }
+
+            // Center-Right Flanking Minimized Apps (odd indices: 1, 3, 5...)
+            Row {
+                anchors.left: clockPill.right
+                anchors.leftMargin: 8
+                anchors.verticalCenter: clockPill.verticalCenter
+                spacing: 6
+                visible: ShellState.rightMinimized.length > 0
+
+                Repeater {
+                    model: ShellState.rightMinimized
+                    delegate: Rectangle {
+                        id: rightMinPill
+                        required property var modelData
+                        height: 28
+                        width: Math.min(112, rightMinTxt.implicitWidth + 18)
+                        radius: 14
+                        color: rightMinMouse.containsMouse ? Theme.bgTileHover : Theme.bgDockGlass
+                        border.width: 1
+                        border.color: rightMinMouse.containsMouse ? Theme.accent : Theme.borderHairline
+
+                        Text {
+                            id: rightMinTxt
+                            anchors.centerIn: parent
+                            width: Math.min(implicitWidth, 94)
+                            text: (modelData.lastIpcObject && modelData.lastIpcObject.class) ? modelData.lastIpcObject.class : (modelData.title || "App")
+                            textFormat: Text.PlainText
+                            elide: Text.ElideRight
+                            color: rightMinMouse.containsMouse ? Theme.textBone : Theme.textSecondary
+                            font.family: Theme.fontUI
+                            font.pixelSize: 11
+                            font.weight: Font.Medium
+                            renderType: Text.NativeRendering
+                        }
+
+                        MouseArea {
+                            id: rightMinMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: (mouse) => {
+                                if (mouse.button === Qt.MiddleButton) ShellState.closeWindow(modelData.address);
+                                else ShellState.restoreWindow(modelData.address);
+                            }
+                        }
+                    }
                 }
             }
 
