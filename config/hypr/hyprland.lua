@@ -62,12 +62,7 @@ hl.layer_rule({
 
 -- Core Apps & Window Management
 hl.bind("ALT + Return", hl.dsp.exec_cmd("foot"))
-local winctl = os.getenv("HOME") .. "/.local/bin/paradox-winctl"
-hl.bind("SUPER + Q", hl.dsp.exec_cmd(winctl .. " close"))
 hl.bind("SUPER + C", hl.dsp.window.close())
-hl.bind("SUPER + M", hl.dsp.exec_cmd(winctl .. " minimize"))
-hl.bind("SUPER + ALT + M", hl.dsp.exec_cmd(winctl .. " restore-last"))
-hl.bind("SUPER + F", hl.dsp.exec_cmd(winctl .. " expand"))
 hl.bind("ALT + SHIFT + Q", hl.dsp.exit())
 
 -- Workspaces 1..4 Switch & Window Move
@@ -138,3 +133,35 @@ hl.bind("SUPER + V", hl.dsp.exec_cmd("qs ipc call launcher toggleClipboard"))
 
 -- Native Wayland rendering for VS Code & Electron apps
 hl.env("ELECTRON_OZONE_PLATFORM_HINT", "auto")
+
+-- Paradox OS Window Resize & Fullscreen Controls
+local BIN = os.getenv("HOME") .. "/.local/bin"
+hl.env("PATH", BIN .. ":" .. (os.getenv("PATH") or "/usr/local/bin:/usr/bin:/bin"))
+
+hl.config({
+    general = {
+        resize_on_border = true,
+        extend_border_grab_area = 16,
+        hover_icon_on_border = true,
+    },
+})
+
+-- Free mouse move & resize (works on both tiled splits and floating windows)
+hl.bind("SUPER + mouse:272", hl.dsp.window.drag(), { mouse = true })
+hl.bind("SUPER + mouse:273", hl.dsp.window.resize(), { mouse = true })
+
+-- Toggle floating so any window can be dragged & resized freely anywhere
+hl.bind("SUPER + T", hl.dsp.window.float({ action = "toggle" }))
+
+-- Precision keyboard resize (hold Super + Ctrl + Arrow keys)
+hl.bind("SUPER + CTRL + right", hl.dsp.window.resize({ x = 40, y = 0, relative = true }), { repeating = true })
+hl.bind("SUPER + CTRL + left",  hl.dsp.window.resize({ x = -40, y = 0, relative = true }), { repeating = true })
+hl.bind("SUPER + CTRL + down",  hl.dsp.window.resize({ x = 0, y = 40, relative = true }), { repeating = true })
+hl.bind("SUPER + CTRL + up",    hl.dsp.window.resize({ x = 0, y = -40, relative = true }), { repeating = true })
+
+-- Reliable Minimize, Smart Expand/Un-fullscreen, True Fullscreen, and Close
+hl.bind("SUPER + M", hl.dsp.exec_cmd(BIN .. "/paradox-winctl minimize"))
+hl.bind("SUPER + ALT + M", hl.dsp.exec_cmd(BIN .. "/paradox-winctl restore-last"))
+hl.bind("SUPER + F", hl.dsp.exec_cmd(BIN .. "/paradox-winctl expand"))
+hl.bind("SUPER + SHIFT + F", hl.dsp.exec_cmd(BIN .. "/paradox-winctl fullscreen"))
+hl.bind("SUPER + Q", hl.dsp.window.close())

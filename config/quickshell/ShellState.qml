@@ -83,59 +83,34 @@ Singleton {
     property var workspaceNames: ({ 1: "Focus", 2: "Build", 3: "Explore", 4: "System" })
     property var clientsList: []
 
-    // --- Hyprland Active & Minimized Windows (event-driven) ---
+    // --- Hyprland Active & Minimized Windows (chronological via hyprctl clients -j) ---
     readonly property string winctlBin: Quickshell.env("HOME") + "/.local/bin/paradox-winctl"
-    readonly property var activeToplevel: Hyprland.activeToplevel || null
+    property var minimizedOrder: []
+    property var activeWindow: null
+    property var minimizedWindows: []
+    property var leftMinimized: []
+    property var rightMinimized: []
+    property int leftMinimizedOverflow: 0
+    property int rightMinimizedOverflow: 0
 
-    readonly property var activeWindow: {
-        const t = activeToplevel;
-        if (!t) return null;
-        const cls = (t.lastIpcObject && t.lastIpcObject.class) ? t.lastIpcObject.class : "";
-        const fs = (t.lastIpcObject && t.lastIpcObject.fullscreen) ? t.lastIpcObject.fullscreen : 0;
-        return {
-            address: t.address || "",
-            title: t.title || cls || "Window",
-            appClass: cls || t.title || "Window",
-            maximized: fs === 1 || fs === 2
-        };
+    Timer {
+        id: hyprRefreshDebounce
+        interval: 40
+        repeat: false
+        onTriggered: root.refreshHyprland()
     }
 
-    readonly property var minimizedWindows: {
-        if (!Hyprland.toplevels || !Hyprland.toplevels.values) return [];
-        const vals = Hyprland.toplevels.values;
-        const out = [];
-        for (let i = 0; i < vals.length; i++) {
-            const t = vals[i];
-            if (t && t.workspace && t.workspace.name === "special:minimized") {
-                const cls = (t.lastIpcObject && t.lastIpcObject.class) ? t.lastIpcObject.class : "";
-                out.push({
-                    address: "" + (t.address || ""),
-                    title: t.title || cls || "App",
-                    appClass: cls || t.title || "App",
-                    workspaceName: t.workspace.name
-                });
+    Connections {
+        target: Hyprland
+        function onRawEvent(event) {
+            const n = event.name;
+            if (n === "openwindow" || n === "closewindow" || n === "movewindow" || n === "movewindowv2" ||
+                n === "activewindow" || n === "activewindowv2" || n === "workspace" || n === "workspacev2" ||
+                n === "fullscreen" || n === "changefloatingmode") {
+                hyprRefreshDebounce.restart();
             }
         }
-        out.sort((a, b) => a.address.localeCompare(b.address));
-        return out;
     }
-
-    readonly property var leftMinimizedAll: {
-        const m = minimizedWindows;
-        const out = [];
-        for (let i = 0; i < m.length; i += 2) out.push(m[i]);
-        return out;
-    }
-    readonly property var rightMinimizedAll: {
-        const m = minimizedWindows;
-        const out = [];
-        for (let i = 1; i < m.length; i += 2) out.push(m[i]);
-        return out;
-    }
-    readonly property var leftMinimized: leftMinimizedAll.slice(0, 3)
-    readonly property var rightMinimized: rightMinimizedAll.slice(0, 3)
-    readonly property int leftMinimizedOverflow: Math.max(0, leftMinimizedAll.length - 3)
-    readonly property int rightMinimizedOverflow: Math.max(0, rightMinimizedAll.length - 3)
 
     function minimizeActiveWindow() {
         Quickshell.execDetached([winctlBin, "minimize"]);
@@ -708,14 +683,80 @@ Singleton {
 
     Process {
         id: hyprProc
-        command: ["sh", "-c", "hyprctl clients -j 2>/dev/null || echo '[]'"]
+        command: ["hyprctl", "clients", "-j"]
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
                     const arr = JSON.parse(this.text.trim() || "[]");
-                    root.clientsList = Array.isArray(arr) ? arr : [];
+                    const list = Array.isArray(arr) ? arr : [];
+                    root.clientsList = list;
+
+                    let active = null;
+                    const byAddr = {};
+                    const minAddrs = [];
+                    for (let i = 0; i < list.length; i++) {
+                        const c = list[i];
+                        if (!c) continue;
+                        const wsName = c.workspace ? (c.workspace.name || "") : "";
+                        if (wsName === "special:minimized") {
+                            if (c.address) {
+                                byAddr[c.address] = c;
+                                minAddrs.push(c.address);
+                            }
+                        } else if (c.focusHistoryID === 0) {
+                            active = c;
+                        }
+                    }
+
+                    root.activeWindow = active ? {
+                        address: "" + (active.address || ""),
+                        title: active.title || active.class || "Window",
+                        appClass: active.class || active.initialClass || active.title || "Window",
+                        fullscreen: active.fullscreen || 0,
+                        floating: !!active.floating
+                    } : null;
+
+                    const nextOrder = [];
+                    const prev = root.minimizedOrder || [];
+                    for (let i = 0; i < prev.length; i++) {
+                        if (byAddr[prev[i]]) nextOrder.push(prev[i]);
+                    }
+                    for (let i = 0; i < minAddrs.length; i++) {
+                        if (nextOrder.indexOf(minAddrs[i]) === -1) nextOrder.push(minAddrs[i]);
+                    }
+                    root.minimizedOrder = nextOrder;
+
+                    const ordered = [];
+                    for (let i = 0; i < nextOrder.length; i++) {
+                        const c = byAddr[nextOrder[i]];
+                        const cls = c.class || c.initialClass || "";
+                        ordered.push({
+                            address: "" + c.address,
+                            title: c.title || cls || "App",
+                            appClass: cls || c.title || "App",
+                            workspaceName: "special:minimized"
+                        });
+                    }
+                    root.minimizedWindows = ordered;
+
+                    const evens = [];
+                    const odds = [];
+                    for (let i = 0; i < ordered.length; i++) {
+                        if (i % 2 === 0) evens.push(ordered[i]);
+                        else odds.push(ordered[i]);
+                    }
+                    root.leftMinimizedOverflow = Math.max(0, evens.length - 3);
+                    root.rightMinimizedOverflow = Math.max(0, odds.length - 3);
+                    root.leftMinimized = evens.slice(0, 3).reverse();
+                    root.rightMinimized = odds.slice(0, 3);
                 } catch (e) {
                     root.clientsList = [];
+                    root.activeWindow = null;
+                    root.minimizedWindows = [];
+                    root.leftMinimized = [];
+                    root.rightMinimized = [];
+                    root.leftMinimizedOverflow = 0;
+                    root.rightMinimizedOverflow = 0;
                 }
             }
         }

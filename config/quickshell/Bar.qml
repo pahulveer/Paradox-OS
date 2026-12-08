@@ -72,16 +72,16 @@ Item {
                 }
             }
 
-            // Left-Center: Active Window Capsule & Geometric Controls (–, □, ×)
+            // Left-Center: Active Window Capsule & 4 Geometric Controls (–, ⧉, □, ×)
             Rectangle {
                 id: activeWinPill
                 visible: ShellState.activeWindow !== null
                 anchors.left: brandTxt.right
                 anchors.leftMargin: 14
                 anchors.verticalCenter: parent.verticalCenter
-                height: 30
-                width: Math.min(236, activeWinRow.implicitWidth + 16)
-                radius: 15
+                height: 28
+                width: Math.min(264, activeWinRow.implicitWidth + 16)
+                radius: 14
                 color: Theme.bgDockGlass
                 border.width: 1
                 border.color: Theme.borderHairline
@@ -91,11 +91,11 @@ Item {
                     anchors.fill: parent
                     anchors.leftMargin: 10
                     anchors.rightMargin: 6
-                    spacing: 5
+                    spacing: 3
 
                     Text {
                         Layout.fillWidth: true
-                        Layout.maximumWidth: 132
+                        Layout.maximumWidth: 130
                         text: ShellState.activeWindow ? ShellState.activeWindow.appClass : ""
                         textFormat: Text.PlainText
                         elide: Text.ElideRight
@@ -106,11 +106,11 @@ Item {
                         renderType: Text.NativeRendering
                     }
 
-                    // Minimize (–)
+                    // 1. Minimize (–)
                     Rectangle {
-                        Layout.preferredWidth: 20
-                        Layout.preferredHeight: 20
-                        radius: 10
+                        Layout.preferredWidth: 22
+                        Layout.preferredHeight: 22
+                        radius: 11
                         color: minBtnMouse.containsMouse ? Theme.bgTileHover : "transparent"
                         Text {
                             anchors.centerIn: parent
@@ -126,16 +126,43 @@ Item {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: ShellState.minimizeActiveWindow()
+                            onClicked: Quickshell.execDetached([ShellState.winctlBin, "minimize"])
                         }
                     }
 
-                    // Expand / Restore (□)
+                    // 2. Float / Tile Toggle (⧉)
                     Rectangle {
-                        Layout.preferredWidth: 20
-                        Layout.preferredHeight: 20
-                        radius: 10
-                        readonly property bool isMax: ShellState.activeWindow !== null && ShellState.activeWindow.maximized
+                        Layout.preferredWidth: 22
+                        Layout.preferredHeight: 22
+                        radius: 11
+                        readonly property bool isFloat: ShellState.activeWindow !== null && ShellState.activeWindow.floating
+                        color: isFloat ? Theme.bgTileAlt : (fltBtnMouse.containsMouse ? Theme.bgTileHover : "transparent")
+                        border.width: isFloat ? 1 : 0
+                        border.color: isFloat ? Theme.accent : "transparent"
+                        Text {
+                            anchors.centerIn: parent
+                            text: "⧉"
+                            textFormat: Text.PlainText
+                            color: (parent.isFloat || fltBtnMouse.containsMouse) ? Theme.accent : Theme.textMuted
+                            font.family: Theme.fontMono
+                            font.pixelSize: 11
+                            renderType: Text.NativeRendering
+                        }
+                        MouseArea {
+                            id: fltBtnMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: Quickshell.execDetached(["hyprctl", "dispatch", "hl.dsp.window.float({ action = 'toggle' })"])
+                        }
+                    }
+
+                    // 3. Expand / Revert (□)
+                    Rectangle {
+                        Layout.preferredWidth: 22
+                        Layout.preferredHeight: 22
+                        radius: 11
+                        readonly property bool isMax: ShellState.activeWindow !== null && ShellState.activeWindow.fullscreen > 0
                         color: isMax ? Theme.bgTileAlt : (maxBtnMouse.containsMouse ? Theme.bgTileHover : "transparent")
                         border.width: isMax ? 1 : 0
                         border.color: isMax ? Theme.accent : "transparent"
@@ -153,15 +180,15 @@ Item {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: ShellState.toggleMaximizeActive()
+                            onClicked: Quickshell.execDetached([ShellState.winctlBin, "expand"])
                         }
                     }
 
-                    // Close (×)
+                    // 4. Close (×)
                     Rectangle {
-                        Layout.preferredWidth: 20
-                        Layout.preferredHeight: 20
-                        radius: 10
+                        Layout.preferredWidth: 22
+                        Layout.preferredHeight: 22
+                        radius: 11
                         readonly property color dangerCol: Theme.isLight ? "#B34C3B" : "#D47A6A"
                         color: closeBtnMouse.containsMouse ? (Theme.isLight ? "#22B34C3B" : "#28D47A6A") : "transparent"
                         Text {
@@ -178,25 +205,26 @@ Item {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: ShellState.closeActiveWindow()
+                            onClicked: Quickshell.execDetached([ShellState.winctlBin, "close"])
                         }
                     }
                 }
             }
 
-            // Center-Left Flanking Minimized Apps (even indices: 0, 2, 4...)
+            // Center-Left Flanking Uniform Minimized Tabs (grows outward to the left)
             Row {
+                id: leftMinDock
                 anchors.right: clockPill.left
                 anchors.rightMargin: 8
-                anchors.verticalCenter: clockPill.verticalCenter
-                spacing: 5
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 6
                 visible: ShellState.leftMinimized.length > 0
 
                 Rectangle {
                     visible: ShellState.leftMinimizedOverflow > 0
-                    height: 26
+                    height: 28
                     width: leftOverTxt.implicitWidth + 12
-                    radius: 13
+                    radius: 14
                     color: Theme.bgDockGlass
                     border.width: 1
                     border.color: Theme.borderHairline
@@ -215,48 +243,83 @@ Item {
                 Repeater {
                     model: ShellState.leftMinimized
                     delegate: Rectangle {
-                        id: leftMinPill
+                        id: leftMinTab
                         required property var modelData
-                        height: 26
-                        width: leftMinRow.implicitWidth + 16
-                        radius: 13
-                        color: leftMinMouse.containsMouse ? Theme.bgTileHover : Theme.bgDockGlass
+                        width: 124
+                        height: 28
+                        radius: 14
+                        color: leftMinMouse.containsMouse ? Theme.bgTile : Theme.bgDockGlass
                         border.width: 1
                         border.color: leftMinMouse.containsMouse ? Theme.accent : Theme.borderHairline
+                        opacity: 0.0
+                        transform: Scale { id: leftTabScale; origin.x: 62; origin.y: 14; xScale: 0.9; yScale: 0.9 }
+                        Component.onCompleted: { opacity = 1.0; leftTabScale.xScale = 1.0; leftTabScale.yScale = 1.0; }
+                        Behavior on opacity { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                        Behavior on color { ColorAnimation { duration: 120 } }
 
-                        Row {
-                            id: leftMinRow
-                            anchors.centerIn: parent
-                            spacing: 5
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: 10
+                            anchors.rightMargin: 6
+                            spacing: 6
+
                             Rectangle {
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: 5; height: 5; radius: 2.5
-                                color: leftMinMouse.containsMouse ? Theme.accent : Theme.textMuted
+                                Layout.preferredWidth: 6
+                                Layout.preferredHeight: 6
+                                radius: 3
+                                color: Theme.accent
                             }
+
                             Text {
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: {
-                                    const sName = modelData.appClass || "App";
-                                    return sName.length > 10 ? sName.slice(0, 9) + "…" : sName;
-                                }
+                                Layout.fillWidth: true
+                                text: modelData.appClass || "App"
                                 textFormat: Text.PlainText
+                                elide: Text.ElideRight
                                 color: leftMinMouse.containsMouse ? Theme.textBone : Theme.textSecondary
                                 font.family: Theme.fontUI
                                 font.pixelSize: 11
                                 font.weight: Font.Medium
                                 renderType: Text.NativeRendering
                             }
+
+                            Rectangle {
+                                Layout.preferredWidth: 16
+                                Layout.preferredHeight: 16
+                                radius: 8
+                                opacity: (leftMinMouse.containsMouse || leftCloseMouse.containsMouse) ? 1.0 : 0.0
+                                Behavior on opacity { NumberAnimation { duration: 120 } }
+                                color: leftCloseMouse.containsMouse ? (Theme.isLight ? "#22B34C3B" : "#28D47A6A") : "transparent"
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "×"
+                                    textFormat: Text.PlainText
+                                    color: leftCloseMouse.containsMouse ? (Theme.isLight ? "#B34C3B" : "#D47A6A") : Theme.textMuted
+                                    font.family: Theme.fontMono
+                                    font.pixelSize: 11
+                                    renderType: Text.NativeRendering
+                                }
+
+                                MouseArea {
+                                    id: leftCloseMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: Quickshell.execDetached([ShellState.winctlBin, "close", modelData.address])
+                                }
+                            }
                         }
 
                         MouseArea {
                             id: leftMinMouse
                             anchors.fill: parent
+                            anchors.rightMargin: 22
                             hoverEnabled: true
                             acceptedButtons: Qt.LeftButton | Qt.MiddleButton
                             cursorShape: Qt.PointingHandCursor
                             onClicked: (mouse) => {
-                                if (mouse.button === Qt.MiddleButton) ShellState.closeWindow(modelData.address);
-                                else ShellState.restoreWindow(modelData.address);
+                                if (mouse.button === Qt.MiddleButton) Quickshell.execDetached([ShellState.winctlBin, "close", modelData.address]);
+                                else Quickshell.execDetached([ShellState.winctlBin, "restore", modelData.address]);
                             }
                         }
                     }
@@ -307,59 +370,95 @@ Item {
                 }
             }
 
-            // Center-Right Flanking Minimized Apps (odd indices: 1, 3, 5...)
+            // Center-Right Flanking Uniform Minimized Tabs (grows outward to the right)
             Row {
+                id: rightMinDock
                 anchors.left: clockPill.right
                 anchors.leftMargin: 8
-                anchors.verticalCenter: clockPill.verticalCenter
-                spacing: 5
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 6
                 visible: ShellState.rightMinimized.length > 0
 
                 Repeater {
                     model: ShellState.rightMinimized
                     delegate: Rectangle {
-                        id: rightMinPill
+                        id: rightMinTab
                         required property var modelData
-                        height: 26
-                        width: rightMinRow.implicitWidth + 16
-                        radius: 13
-                        color: rightMinMouse.containsMouse ? Theme.bgTileHover : Theme.bgDockGlass
+                        width: 124
+                        height: 28
+                        radius: 14
+                        color: rightMinMouse.containsMouse ? Theme.bgTile : Theme.bgDockGlass
                         border.width: 1
                         border.color: rightMinMouse.containsMouse ? Theme.accent : Theme.borderHairline
+                        opacity: 0.0
+                        transform: Scale { id: rightTabScale; origin.x: 62; origin.y: 14; xScale: 0.9; yScale: 0.9 }
+                        Component.onCompleted: { opacity = 1.0; rightTabScale.xScale = 1.0; rightTabScale.yScale = 1.0; }
+                        Behavior on opacity { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                        Behavior on color { ColorAnimation { duration: 120 } }
 
-                        Row {
-                            id: rightMinRow
-                            anchors.centerIn: parent
-                            spacing: 5
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: 10
+                            anchors.rightMargin: 6
+                            spacing: 6
+
                             Rectangle {
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: 5; height: 5; radius: 2.5
-                                color: rightMinMouse.containsMouse ? Theme.accent : Theme.textMuted
+                                Layout.preferredWidth: 6
+                                Layout.preferredHeight: 6
+                                radius: 3
+                                color: Theme.accent
                             }
+
                             Text {
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: {
-                                    const sName = modelData.appClass || "App";
-                                    return sName.length > 10 ? sName.slice(0, 9) + "…" : sName;
-                                }
+                                Layout.fillWidth: true
+                                text: modelData.appClass || "App"
                                 textFormat: Text.PlainText
+                                elide: Text.ElideRight
                                 color: rightMinMouse.containsMouse ? Theme.textBone : Theme.textSecondary
                                 font.family: Theme.fontUI
                                 font.pixelSize: 11
                                 font.weight: Font.Medium
                                 renderType: Text.NativeRendering
                             }
+
+                            Rectangle {
+                                Layout.preferredWidth: 16
+                                Layout.preferredHeight: 16
+                                radius: 8
+                                opacity: (rightMinMouse.containsMouse || rightCloseMouse.containsMouse) ? 1.0 : 0.0
+                                Behavior on opacity { NumberAnimation { duration: 120 } }
+                                color: rightCloseMouse.containsMouse ? (Theme.isLight ? "#22B34C3B" : "#28D47A6A") : "transparent"
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "×"
+                                    textFormat: Text.PlainText
+                                    color: rightCloseMouse.containsMouse ? (Theme.isLight ? "#B34C3B" : "#D47A6A") : Theme.textMuted
+                                    font.family: Theme.fontMono
+                                    font.pixelSize: 11
+                                    renderType: Text.NativeRendering
+                                }
+
+                                MouseArea {
+                                    id: rightCloseMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: Quickshell.execDetached([ShellState.winctlBin, "close", modelData.address])
+                                }
+                            }
                         }
 
                         MouseArea {
                             id: rightMinMouse
                             anchors.fill: parent
+                            anchors.rightMargin: 22
                             hoverEnabled: true
                             acceptedButtons: Qt.LeftButton | Qt.MiddleButton
                             cursorShape: Qt.PointingHandCursor
                             onClicked: (mouse) => {
-                                if (mouse.button === Qt.MiddleButton) ShellState.closeWindow(modelData.address);
-                                else ShellState.restoreWindow(modelData.address);
+                                if (mouse.button === Qt.MiddleButton) Quickshell.execDetached([ShellState.winctlBin, "close", modelData.address]);
+                                else Quickshell.execDetached([ShellState.winctlBin, "restore", modelData.address]);
                             }
                         }
                     }
@@ -367,9 +466,9 @@ Item {
 
                 Rectangle {
                     visible: ShellState.rightMinimizedOverflow > 0
-                    height: 26
+                    height: 28
                     width: rightOverTxt.implicitWidth + 12
-                    radius: 13
+                    radius: 14
                     color: Theme.bgDockGlass
                     border.width: 1
                     border.color: Theme.borderHairline
