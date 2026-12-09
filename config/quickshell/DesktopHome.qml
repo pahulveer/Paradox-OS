@@ -386,9 +386,10 @@ PanelWindow {
 
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 10
+                    spacing: 12
 
                     ColumnLayout {
+                        Layout.preferredWidth: 56
                         spacing: 1
                         Text {
                             text: Math.round(ShellState.cpuPercent) + "%"
@@ -408,6 +409,7 @@ PanelWindow {
                     }
 
                     ColumnLayout {
+                        Layout.preferredWidth: 88
                         spacing: 1
                         Text {
                             text: ShellState.ramUsedGb

@@ -17,7 +17,8 @@ while IFS= read -r copr; do
 done < "$REPO/manifest/coprs.txt"
 
 echo "==> [2/7] Installing Paradox OS packages..."
-grep -vE '^\s*(#|$)' "$REPO/manifest/packages.txt" | xargs sudo dnf install -y --skip-unavailable
+mapfile -t pkgs < <(grep -vE '^\s*(#|$)' "$REPO/manifest/packages.txt")
+((${#pkgs[@]})) && sudo dnf install -y --skip-unavailable "${pkgs[@]}"
 sudo dnf install -y hyprpolkitagent || sudo dnf install -y polkit-kde || sudo dnf install -y lxqt-policykit || true
 sudo dnf install -y tuigreet || true
 
@@ -39,12 +40,11 @@ ln -sfn "$REPO/bin/paradox-firefox-theme" "$HOME/.local/bin/paradox-firefox-them
 ln -sfn "$REPO/bin/paradox-vscode-theme" "$HOME/.local/bin/paradox-vscode-theme"
 "$REPO/bin/paradox-vscode-theme" || true
 ln -sfn "$REPO/bin/paradox-theme-sync" "$HOME/.local/bin/paradox-theme-sync"
-"$REPO/bin/paradox-theme-sync" dark || true
+PARADOX_THEME="${PARADOX_THEME:-dark}"
+"$REPO/bin/paradox-theme-sync" "$PARADOX_THEME" || true
 ln -sfn "$REPO/bin/paradox-winctl" "$HOME/.local/bin/paradox-winctl"
 
-# Refresh qt6ct/qt5ct absolute palette paths for TARGET_USER
-sed -i "s|^color_scheme_path=.*|color_scheme_path=$HOME/.config/qt6ct/colors/paradox-void.conf|" "$REPO/config/qt6ct/qt6ct.conf"
-sed -i "s|^color_scheme_path=.*|color_scheme_path=$HOME/.config/qt5ct/colors/paradox-void.conf|" "$REPO/config/qt5ct/qt5ct.conf"
+# Keep repo immutable: qt6ct/qt5ct point to ~/.config/paradox/qt-active.conf managed by paradox-theme-sync
 
 echo "==> [5/7] Installing PAM lock rule & Plymouth splash..."
 sudo install -Dm644 "$REPO/system/pam.d/paradox-lock" /etc/pam.d/paradox-lock
