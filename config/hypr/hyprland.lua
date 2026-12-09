@@ -281,11 +281,17 @@ if hl.plugin and hl.plugin.hyprbars then
     })
 end
 
--- Disable hyprbars on apps that already draw their own built-in titlebar (CSD)
+-- Default hyprbars OFF for all apps (so every new CSD/Electron/GTK/Flatpak app uses its own inbuilt bar)
+-- Enable hyprbars ONLY for apps that have no inbuilt titlebar (terminals, minimal viewers, Qt tools)
 if hl.plugin and hl.plugin.hyprbars then
     hl.window_rule({
-        name = "no-hyprbars-csd",
-        match = { class = "^(firefox|org\\.mozilla\\.firefox|org\\.gnome\\..*|Code|code|steam|steamwebhelper|com\\.usebottles\\.bottles|net\\.davidotek\\.pupgui2|chromium|google-chrome|brave-browser|discord|vesktop|obsidian|spotify|pavucontrol|org\\.pulseaudio\\.pavucontrol|blueman-manager|xdg-desktop-portal-gtk)$" },
+        name = "no-hyprbars-default",
+        match = { class = "^(.*)$" },
         ["hyprbars:no_bar"] = true,
+    })
+    hl.window_rule({
+        name = "enable-hyprbars-ssd",
+        match = { class = "^(foot|footclient|paradox-tui|kitty|Alacritty|org\\.wezfurlong\\.wezterm|mpv|imv|feh|sxiv|nsxiv|zathura|qt5ct|qt6ct|.*\\.exe)$" },
+        ["hyprbars:no_bar"] = false,
     })
 end
