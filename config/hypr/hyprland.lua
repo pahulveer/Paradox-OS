@@ -285,7 +285,7 @@ end
 if hl.plugin and hl.plugin.hyprbars then
     hl.window_rule({
         name = "no-hyprbars-csd",
-        match = { class = "^(firefox|org\\.mozilla\\.firefox|org\\.gnome\\..*|Code|code|pavucontrol|org\\.pulseaudio\\.pavucontrol|blueman-manager|xdg-desktop-portal-gtk)$" },
+        match = { class = "^(firefox|org\\.mozilla\\.firefox|org\\.gnome\\..*|Code|code|steam|steamwebhelper|com\\.usebottles\\.bottles|net\\.davidotek\\.pupgui2|chromium|google-chrome|brave-browser|discord|vesktop|obsidian|spotify|pavucontrol|org\\.pulseaudio\\.pavucontrol|blueman-manager|xdg-desktop-portal-gtk)$" },
         ["hyprbars:no_bar"] = true,
     })
 end
