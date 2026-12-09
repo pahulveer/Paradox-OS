@@ -280,3 +280,12 @@ if hl.plugin and hl.plugin.hyprbars then
         action = WINCTL .. " minimize",
     })
 end
+
+-- Disable hyprbars on apps that already draw their own built-in titlebar (CSD)
+if hl.plugin and hl.plugin.hyprbars then
+    hl.window_rule({
+        name = "no-hyprbars-csd",
+        match = { class = "^(firefox|org\\.mozilla\\.firefox|org\\.gnome\\..*|Code|code|pavucontrol|org\\.pulseaudio\\.pavucontrol|blueman-manager|xdg-desktop-portal-gtk)$" },
+        ["hyprbars:no_bar"] = true,
+    })
+end
