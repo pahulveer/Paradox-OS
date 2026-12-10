@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Shapes
-import ParadoxUI 1.0
 
 Item {
     id: root

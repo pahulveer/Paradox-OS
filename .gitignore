@@ -19,3 +19,4 @@ apps/folio/build/
 apps/echo/build/
 lib/paradox-ui/wallgen/build/
 apps/paradox-gate/build/
+apps/odin/build/

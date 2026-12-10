@@ -10,7 +10,7 @@ ApplicationWindow {
     height: 610
     minimumWidth: 780
     minimumHeight: 500
-    title: "Nexus — System Settings"
+    title: "Odin — System Settings"
     readonly property bool light: PxTheme.isLight
     readonly property color bg:       PxTheme.bg
     readonly property color rail:     PxTheme.rail
@@ -42,7 +42,7 @@ ApplicationWindow {
 
     readonly property var currentMeta: {
         for (let i = 0; i < pages.length; ++i) {
-            if (pages[i].id === nexusEngine.activePage) return pages[i]
+            if (pages[i].id === odinEngine.activePage) return pages[i]
         }
         return pages[0]
     }
@@ -51,8 +51,8 @@ ApplicationWindow {
         let q = searchQuery.trim().toLowerCase()
         if (q.length === 0) return []
         let out = []
-        for (let i = 0; i < nexusEngine.searchCatalog.length; ++i) {
-            let item = nexusEngine.searchCatalog[i]
+        for (let i = 0; i < odinEngine.searchCatalog.length; ++i) {
+            let item = odinEngine.searchCatalog[i]
             if (item.title.toLowerCase().indexOf(q) !== -1 ||
                 item.cat.toLowerCase().indexOf(q) !== -1 ||
                 item.keys.toLowerCase().indexOf(q) !== -1) {
@@ -64,7 +64,7 @@ ApplicationWindow {
 
     color: bg
 
-    Shortcut { sequence: "F5"; onActivated: nexusEngine.refreshActivePage() }
+    Shortcut { sequence: "F5"; onActivated: odinEngine.refreshActivePage() }
     Shortcut { sequence: "Ctrl+F"; onActivated: { sideSearch.forceActiveFocus(); sideSearch.selectAll() } }
 
     component NxToggle: Item {
@@ -161,19 +161,19 @@ ApplicationWindow {
                                 color: accent; borderColor: accent; borderWidth: 1
                                 Text {
                                     anchors.centerIn: parent
-                                    text: (nexusEngine.systemInfo.user || "C").slice(0, 1).toUpperCase()
+                                    text: (odinEngine.systemInfo.user || "C").slice(0, 1).toUpperCase()
                                     font.family: "Manrope"; font.pixelSize: 15; font.bold: true; color: accentFg
                                 }
                             }
                             ColumnLayout {
                                 Layout.fillWidth: true; spacing: 1
                                 Text {
-                                    text: nexusEngine.systemInfo.user || "creberus"
+                                    text: odinEngine.systemInfo.user || "creberus"
                                     textFormat: Text.PlainText; elide: Text.ElideRight
                                     font.family: "Manrope"; font.pixelSize: 13; font.bold: true; color: fg
                                 }
                                 Text {
-                                    text: (nexusEngine.systemInfo.host || "paradox") + "  \u00B7  Paradox OS"
+                                    text: (odinEngine.systemInfo.host || "paradox") + "  \u00B7  Paradox OS"
                                     textFormat: Text.PlainText; elide: Text.ElideRight
                                     font.family: "JetBrains Mono"; font.pixelSize: 10; color: muted
                                 }
@@ -188,7 +188,7 @@ ApplicationWindow {
 
                         RowLayout {
                             anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 8; spacing: 7
-                            NexusIcon { name: "search"; size: 13; color: muted }
+                            OdinIcon { name: "search"; size: 13; color: muted }
                             TextInput {
                                 id: sideSearch
                                 Layout.fillWidth: true
@@ -228,7 +228,7 @@ ApplicationWindow {
                             MouseArea {
                                 id: srMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                                 onClicked: {
-                                    nexusEngine.activePage = modelData.page
+                                    odinEngine.activePage = modelData.page
                                     sideSearch.text = ""
                                 }
                             }
@@ -242,7 +242,7 @@ ApplicationWindow {
                         model: pages
                         delegate: PxBox {
                             required property var modelData
-                            readonly property bool sel: nexusEngine.activePage === modelData.id
+                            readonly property bool sel: odinEngine.activePage === modelData.id
                             width: parent ? parent.width : 228
                             height: 36; radius: 8
                             color: sel ? surface : (navMa.containsMouse ? elevated : "transparent")
@@ -257,7 +257,7 @@ ApplicationWindow {
 
                             RowLayout {
                                 anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 10; spacing: 10
-                                NexusIcon { name: modelData.icon; size: 15; color: sel ? accent : muted }
+                                OdinIcon { name: modelData.icon; size: 15; color: sel ? accent : muted }
                                 Text {
                                     Layout.fillWidth: true
                                     text: modelData.label; textFormat: Text.PlainText; elide: Text.ElideRight
@@ -268,7 +268,7 @@ ApplicationWindow {
 
                             MouseArea {
                                 id: navMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                onClicked: nexusEngine.activePage = modelData.id
+                                onClicked: odinEngine.activePage = modelData.id
                             }
                         }
                     }
@@ -284,7 +284,7 @@ ApplicationWindow {
                                 text: light ? "Chalk - Light" : "Moss - Dark"
                                 font.family: "JetBrains Mono"; font.pixelSize: 11; color: fg
                             }
-                            NxToggle { checked: light; onToggled: function(v) { nexusEngine.setThemeMode(v) } }
+                            NxToggle { checked: light; onToggled: function(v) { odinEngine.setThemeMode(v) } }
                         }
                     }
                 }
@@ -319,10 +319,10 @@ ApplicationWindow {
                             borderColor: stroke; borderWidth: 1
                             Row {
                                 anchors.centerIn: parent; spacing: 6
-                                NexusIcon { name: "refresh"; size: 12; color: muted; anchors.verticalCenter: parent.verticalCenter }
+                                OdinIcon { name: "refresh"; size: 12; color: muted; anchors.verticalCenter: parent.verticalCenter }
                                 Text { text: "Refresh"; font.family: "Manrope"; font.pixelSize: 11; color: fg; anchors.verticalCenter: parent.verticalCenter }
                             }
-                            MouseArea { id: refMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: nexusEngine.refreshActivePage() }
+                            MouseArea { id: refMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: odinEngine.refreshActivePage() }
                         }
                     }
                 }
@@ -339,7 +339,7 @@ ApplicationWindow {
 
                         // ==================== 1. SYSTEM ====================
                         ColumnLayout {
-                            visible: nexusEngine.activePage === "system"
+                            visible: odinEngine.activePage === "system"
                             Layout.fillWidth: true; spacing: 12
 
                             PxBox {
@@ -353,19 +353,19 @@ ApplicationWindow {
                                         Layout.fillWidth: true; spacing: 12
                                         PxBox {
                                             width: 44; height: 44; radius: 10; color: bg; borderColor: accent; borderWidth: 1
-                                            NexusIcon { anchors.centerIn: parent; name: "nexus"; size: 22; color: accent }
+                                            OdinIcon { anchors.centerIn: parent; name: "odin"; size: 22; color: accent }
                                         }
                                         ColumnLayout {
                                             Layout.fillWidth: true; spacing: 2
-                                            Text { text: nexusEngine.systemInfo.host || "fedora"; font.family: "Manrope"; font.pixelSize: 16; font.bold: true; color: fg }
-                                            Text { text: nexusEngine.systemInfo.os || "Paradox OS"; font.family: "JetBrains Mono"; font.pixelSize: 11; color: moss }
+                                            Text { text: odinEngine.systemInfo.host || "fedora"; font.family: "Manrope"; font.pixelSize: 16; font.bold: true; color: fg }
+                                            Text { text: odinEngine.systemInfo.os || "Paradox OS"; font.family: "JetBrains Mono"; font.pixelSize: 11; color: moss }
                                         }
                                         PxBox {
                                             height: 28; width: 104; radius: 7; color: bg; borderColor: stroke; borderWidth: 1
                                             Text { anchors.centerIn: parent; text: "Rename PC"; font.family: "Manrope"; font.pixelSize: 11; color: fg }
                                             MouseArea {
                                                 anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                                                onClicked: { hostInput.text = nexusEngine.systemInfo.host || ""; hostModal.open(); hostInput.forceActiveFocus() }
+                                                onClicked: { hostInput.text = odinEngine.systemInfo.host || ""; hostModal.open(); hostInput.forceActiveFocus() }
                                             }
                                         }
                                     }
@@ -374,11 +374,11 @@ ApplicationWindow {
 
                                     Repeater {
                                         model: [
-                                            { k: "KERNEL", v: nexusEngine.systemInfo.kernel || "" },
-                                            { k: "COMPOSITOR", v: nexusEngine.systemInfo.compositor || "" },
-                                            { k: "PROCESSOR", v: nexusEngine.systemInfo.cpu || "" },
-                                            { k: "GRAPHICS", v: nexusEngine.systemInfo.gpu || "" },
-                                            { k: "INSTALLED RAM", v: nexusEngine.systemInfo.ram || "" }
+                                            { k: "KERNEL", v: odinEngine.systemInfo.kernel || "" },
+                                            { k: "COMPOSITOR", v: odinEngine.systemInfo.compositor || "" },
+                                            { k: "PROCESSOR", v: odinEngine.systemInfo.cpu || "" },
+                                            { k: "GRAPHICS", v: odinEngine.systemInfo.gpu || "" },
+                                            { k: "INSTALLED RAM", v: odinEngine.systemInfo.ram || "" }
                                         ]
                                         delegate: RowLayout {
                                             required property var modelData
@@ -411,7 +411,7 @@ ApplicationWindow {
                                             height: 28; width: qlTxt.implicitWidth + 18; radius: 7
                                             color: bg; borderColor: stroke; borderWidth: 1
                                             Text { id: qlTxt; anchors.centerIn: parent; text: modelData.label; font.family: "Manrope"; font.pixelSize: 11; color: fg }
-                                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: nexusEngine.launchTool(modelData.bin) }
+                                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: odinEngine.launchTool(modelData.bin) }
                                         }
                                     }
                                 }
@@ -424,7 +424,7 @@ ApplicationWindow {
                                     id: kbCol; anchors.fill: parent; anchors.margins: 12; spacing: 6
                                     Text { text: "SYSTEM KEYBOARD SHORTCUTS"; font.family: "JetBrains Mono"; font.pixelSize: 10; color: muted }
                                     Repeater {
-                                        model: nexusEngine.keybinds
+                                        model: odinEngine.keybinds
                                         delegate: RowLayout {
                                             required property var modelData
                                             Layout.fillWidth: true; spacing: 10
@@ -441,7 +441,7 @@ ApplicationWindow {
 
                         // ==================== 2. BLUETOOTH ====================
                         ColumnLayout {
-                            visible: nexusEngine.activePage === "bluetooth"
+                            visible: odinEngine.activePage === "bluetooth"
                             Layout.fillWidth: true; spacing: 12
 
                             PxBox {
@@ -449,31 +449,31 @@ ApplicationWindow {
                                 color: surface; borderColor: stroke; borderWidth: 1
                                 RowLayout {
                                     anchors.fill: parent; anchors.margins: 14; spacing: 12
-                                    NexusIcon { name: "bluetooth"; size: 18; color: nexusEngine.btPowered ? slate : muted }
+                                    OdinIcon { name: "bluetooth"; size: 18; color: odinEngine.btPowered ? slate : muted }
                                     ColumnLayout {
                                         Layout.fillWidth: true; spacing: 1
-                                        Text { text: nexusEngine.btAvailable ? "Bluetooth" : "No Bluetooth Controller Detected"; font.family: "Manrope"; font.pixelSize: 13; font.bold: true; color: fg }
-                                        Text { text: nexusEngine.btAvailable ? (nexusEngine.btPowered ? "Discoverable & ready to pair" : "Turn on to connect wireless audio or input") : "Attach a USB Bluetooth adapter to enable."; font.family: "Manrope"; font.pixelSize: 11; color: muted }
+                                        Text { text: odinEngine.btAvailable ? "Bluetooth" : "No Bluetooth Controller Detected"; font.family: "Manrope"; font.pixelSize: 13; font.bold: true; color: fg }
+                                        Text { text: odinEngine.btAvailable ? (odinEngine.btPowered ? "Discoverable & ready to pair" : "Turn on to connect wireless audio or input") : "Attach a USB Bluetooth adapter to enable."; font.family: "Manrope"; font.pixelSize: 11; color: muted }
                                     }
                                     PxBox {
-                                        visible: nexusEngine.btAvailable && nexusEngine.btPowered
+                                        visible: odinEngine.btAvailable && odinEngine.btPowered
                                         height: 28; width: 104; radius: 7; color: accent; borderColor: accent; borderWidth: 1
-                                        Text { anchors.centerIn: parent; text: nexusEngine.btScanning ? "Scanning..." : "+ Add device"; font.family: "Manrope"; font.pixelSize: 11; font.bold: true; color: accentFg }
-                                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: nexusEngine.scanBluetooth() }
+                                        Text { anchors.centerIn: parent; text: odinEngine.btScanning ? "Scanning..." : "+ Add device"; font.family: "Manrope"; font.pixelSize: 11; font.bold: true; color: accentFg }
+                                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: odinEngine.scanBluetooth() }
                                     }
-                                    NxToggle { visible: nexusEngine.btAvailable; checked: nexusEngine.btPowered; onToggled: function(v) { nexusEngine.toggleBluetooth(v) } }
+                                    NxToggle { visible: odinEngine.btAvailable; checked: odinEngine.btPowered; onToggled: function(v) { odinEngine.toggleBluetooth(v) } }
                                 }
                             }
 
                             Repeater {
-                                model: nexusEngine.btDevices
+                                model: odinEngine.btDevices
                                 delegate: PxBox {
                                     required property var modelData
                                     Layout.fillWidth: true; Layout.preferredHeight: 56; radius: 10
                                     color: surface; borderColor: modelData.connected ? slate : stroke; borderWidth: 1
                                     RowLayout {
                                         anchors.fill: parent; anchors.margins: 12; spacing: 10
-                                        NexusIcon { name: "bluetooth"; size: 16; color: modelData.connected ? slate : muted }
+                                        OdinIcon { name: "bluetooth"; size: 16; color: modelData.connected ? slate : muted }
                                         ColumnLayout {
                                             Layout.fillWidth: true; spacing: 2
                                             Text { text: modelData.name; textFormat: Text.PlainText; font.family: "Manrope"; font.pixelSize: 13; font.bold: true; color: fg }
@@ -490,9 +490,9 @@ ApplicationWindow {
                                             MouseArea {
                                                 anchors.fill: parent; cursorShape: Qt.PointingHandCursor
                                                 onClicked: {
-                                                    if (modelData.connected) nexusEngine.disconnectBt(modelData.mac)
-                                                    else if (modelData.paired) nexusEngine.connectBt(modelData.mac)
-                                                    else nexusEngine.pairBt(modelData.mac)
+                                                    if (modelData.connected) odinEngine.disconnectBt(modelData.mac)
+                                                    else if (modelData.paired) odinEngine.connectBt(modelData.mac)
+                                                    else odinEngine.pairBt(modelData.mac)
                                                 }
                                             }
                                         }
@@ -500,7 +500,7 @@ ApplicationWindow {
                                             visible: modelData.paired
                                             height: 26; width: 62; radius: 7; color: bg; borderColor: danger; borderWidth: 1
                                             Text { anchors.centerIn: parent; text: "Forget"; font.family: "Manrope"; font.pixelSize: 11; color: danger }
-                                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: nexusEngine.removeBt(modelData.mac) }
+                                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: odinEngine.removeBt(modelData.mac) }
                                         }
                                     }
                                 }
@@ -509,22 +509,22 @@ ApplicationWindow {
 
                         // ==================== 3. NETWORK & INTERNET ====================
                         ColumnLayout {
-                            visible: nexusEngine.activePage === "network"
+                            visible: odinEngine.activePage === "network"
                             Layout.fillWidth: true; spacing: 12
 
                             PxBox {
                                 Layout.fillWidth: true; Layout.preferredHeight: 74; radius: 12
-                                color: surface; borderColor: nexusEngine.activeConnName !== "Offline" ? moss : stroke; borderWidth: 1
+                                color: surface; borderColor: odinEngine.activeConnName !== "Offline" ? moss : stroke; borderWidth: 1
                                 RowLayout {
                                     anchors.fill: parent; anchors.margins: 14; spacing: 14
                                     PxBox {
                                         width: 42; height: 42; radius: 10; color: bg; borderColor: stroke; borderWidth: 1
-                                        NexusIcon { anchors.centerIn: parent; name: "network"; size: 20; color: nexusEngine.activeConnName !== "Offline" ? moss : muted }
+                                        OdinIcon { anchors.centerIn: parent; name: "network"; size: 20; color: odinEngine.activeConnName !== "Offline" ? moss : muted }
                                     }
                                     ColumnLayout {
                                         Layout.fillWidth: true; spacing: 2
-                                        Text { text: nexusEngine.activeConnName; textFormat: Text.PlainText; font.family: "Manrope"; font.pixelSize: 15; font.bold: true; color: fg }
-                                        Text { text: "IPv4 " + nexusEngine.activeIp + "  \u00B7  Gateway " + nexusEngine.activeGateway + "  \u00B7  DNS " + nexusEngine.activeDns; font.family: "JetBrains Mono"; font.pixelSize: 10; color: muted }
+                                        Text { text: odinEngine.activeConnName; textFormat: Text.PlainText; font.family: "Manrope"; font.pixelSize: 15; font.bold: true; color: fg }
+                                        Text { text: "IPv4 " + odinEngine.activeIp + "  \u00B7  Gateway " + odinEngine.activeGateway + "  \u00B7  DNS " + odinEngine.activeDns; font.family: "JetBrains Mono"; font.pixelSize: 10; color: muted }
                                     }
                                 }
                             }
@@ -548,12 +548,12 @@ ApplicationWindow {
                                         ]
                                         delegate: PxBox {
                                             required property var modelData
-                                            readonly property bool act: nexusEngine.dnsPreset === modelData.id
+                                            readonly property bool act: odinEngine.dnsPreset === modelData.id
                                             height: 28; width: 64; radius: 7
                                             color: act ? accent : bg
                                             borderColor: act ? accent : stroke; borderWidth: 1
                                             Text { anchors.centerIn: parent; text: modelData.label; font.family: "JetBrains Mono"; font.pixelSize: 11; font.bold: act; color: act ? accentFg : fg }
-                                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: nexusEngine.setDnsPreset(modelData.id) }
+                                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: odinEngine.setDnsPreset(modelData.id) }
                                         }
                                     }
                                 }
@@ -566,14 +566,14 @@ ApplicationWindow {
                                     id: ifaceCol; anchors.fill: parent; anchors.margins: 12; spacing: 8
                                     Text { text: "ADAPTERS & USB TETHERING"; font.family: "JetBrains Mono"; font.pixelSize: 10; color: muted }
                                     Repeater {
-                                        model: nexusEngine.interfaces
+                                        model: odinEngine.interfaces
                                         delegate: PxBox {
                                             required property var modelData
                                             Layout.fillWidth: true; Layout.preferredHeight: 50; radius: 9
                                             color: bg; borderColor: modelData.connected ? (modelData.isUsb ? accent : moss) : stroke; borderWidth: 1
                                             RowLayout {
                                                 anchors.fill: parent; anchors.margins: 10; spacing: 10
-                                                NexusIcon { name: modelData.isUsb ? "usb" : "network"; size: 16; color: modelData.connected ? (modelData.isUsb ? accent : moss) : muted }
+                                                OdinIcon { name: modelData.isUsb ? "usb" : "network"; size: 16; color: modelData.connected ? (modelData.isUsb ? accent : moss) : muted }
                                                 ColumnLayout {
                                                     Layout.fillWidth: true; spacing: 1
                                                     RowLayout {
@@ -590,7 +590,7 @@ ApplicationWindow {
                                                     visible: modelData.connected
                                                     height: 26; width: 84; radius: 7; color: surface; borderColor: stroke; borderWidth: 1
                                                     Text { anchors.centerIn: parent; text: "Disconnect"; font.family: "Manrope"; font.pixelSize: 11; color: fg }
-                                                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: nexusEngine.disconnectDevice(modelData.device) }
+                                                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: odinEngine.disconnectDevice(modelData.device) }
                                                 }
                                             }
                                         }
@@ -613,22 +613,22 @@ ApplicationWindow {
                                             MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { vpnPathInput.text = "~/Downloads/"; vpnModal.open(); vpnPathInput.forceActiveFocus() } }
                                         }
                                         PxBox {
-                                            visible: nexusEngine.wifiAvailable && nexusEngine.wifiEnabled
+                                            visible: odinEngine.wifiAvailable && odinEngine.wifiEnabled
                                             height: 24; width: 64; radius: 6; color: bg; borderColor: stroke; borderWidth: 1
                                             Text { anchors.centerIn: parent; text: "Scan"; font.family: "Manrope"; font.pixelSize: 11; color: fg }
-                                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: nexusEngine.scanWifi() }
+                                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: odinEngine.scanWifi() }
                                         }
-                                        NxToggle { visible: nexusEngine.wifiAvailable; checked: nexusEngine.wifiEnabled; onToggled: function(v) { nexusEngine.toggleWifi(v) } }
+                                        NxToggle { visible: odinEngine.wifiAvailable; checked: odinEngine.wifiEnabled; onToggled: function(v) { odinEngine.toggleWifi(v) } }
                                     }
 
                                     Text {
-                                        visible: !nexusEngine.wifiAvailable && nexusEngine.vpns.length === 0
+                                        visible: !odinEngine.wifiAvailable && odinEngine.vpns.length === 0
                                         text: "Wired/USB connection active. Import an OpenVPN (.ovpn) or WireGuard (.conf) profile anytime."
                                         font.family: "Manrope"; font.pixelSize: 12; color: muted
                                     }
 
                                     Repeater {
-                                        model: nexusEngine.wifiNetworks
+                                        model: odinEngine.wifiNetworks
                                         delegate: PxBox {
                                             required property var modelData
                                             Layout.fillWidth: true; Layout.preferredHeight: 42; radius: 8
@@ -645,7 +645,7 @@ ApplicationWindow {
                                                         onClicked: {
                                                             if (modelData.active) return
                                                             if (modelData.secured) { pendingSsid = modelData.ssid; wifiPassInput.text = ""; wifiModal.open(); wifiPassInput.forceActiveFocus() }
-                                                            else nexusEngine.connectWifi(modelData.ssid, "")
+                                                            else odinEngine.connectWifi(modelData.ssid, "")
                                                         }
                                                     }
                                                 }
@@ -654,7 +654,7 @@ ApplicationWindow {
                                     }
 
                                     Repeater {
-                                        model: nexusEngine.vpns
+                                        model: odinEngine.vpns
                                         delegate: PxBox {
                                             required property var modelData
                                             Layout.fillWidth: true; Layout.preferredHeight: 42; radius: 8
@@ -662,7 +662,7 @@ ApplicationWindow {
                                             RowLayout {
                                                 anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 10
                                                 Text { Layout.fillWidth: true; text: modelData.name + "  (" + modelData.type + ")"; textFormat: Text.PlainText; font.family: "Manrope"; font.pixelSize: 12; color: fg }
-                                                NxToggle { checked: modelData.active; onToggled: function(v) { nexusEngine.toggleVpn(modelData.name, v) } }
+                                                NxToggle { checked: modelData.active; onToggled: function(v) { odinEngine.toggleVpn(modelData.name, v) } }
                                             }
                                         }
                                     }
@@ -672,10 +672,10 @@ ApplicationWindow {
 
                         // ==================== 4. PERSONALIZATION ====================
                         ColumnLayout {
-                            visible: nexusEngine.activePage === "personalization"
+                            visible: odinEngine.activePage === "personalization"
                             Layout.fillWidth: true; spacing: 12
 
-                            Text { text: "PARADOX REALMS (WORLDS)"; font.family: "JetBrains Mono"; font.pixelSize: 9.5; font.letterSpacing: 1.5; color: muted }
+                            Text { text: "PARADOX REALMS (WORLDS)"; font.family: "JetBrains Mono"; font.pixelSize: 9; font.letterSpacing: 1.5; color: muted }
 
                             GridLayout {
                                 Layout.fillWidth: true; columns: 5; columnSpacing: 8; rowSpacing: 8
@@ -689,7 +689,7 @@ ApplicationWindow {
                                     ]
                                     delegate: PxBox {
                                         required property var modelData
-                                        readonly property bool isCurRealm: nexusEngine.activeRealm === modelData.id
+                                        readonly property bool isCurRealm: odinEngine.activeRealm === modelData.id
                                         Layout.fillWidth: true; Layout.preferredHeight: 112; radius: 10
                                         color: surface
                                         borderColor: isCurRealm ? accent : stroke
@@ -718,20 +718,20 @@ ApplicationWindow {
                                             }
                                             ColumnLayout {
                                                 Layout.fillWidth: true; spacing: 0
-                                                Text { text: modelData.name; font.family: "Manrope"; font.pixelSize: 11.5; font.bold: true; color: isCurRealm ? accent : fg }
+                                                Text { text: modelData.name; font.family: "Manrope"; font.pixelSize: 11; font.bold: true; color: isCurRealm ? accent : fg }
                                                 Text { text: modelData.sub; font.family: "JetBrains Mono"; font.pixelSize: 9; color: muted }
                                             }
                                         }
 
                                         MouseArea {
                                             anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                                            onClicked: nexusEngine.setRealm(modelData.id)
+                                            onClicked: odinEngine.setRealm(modelData.id)
                                         }
                                     }
                                 }
                             }
 
-                            Text { text: "POLARITY"; font.family: "JetBrains Mono"; font.pixelSize: 9.5; font.letterSpacing: 1.5; color: muted }
+                            Text { text: "POLARITY"; font.family: "JetBrains Mono"; font.pixelSize: 9; font.letterSpacing: 1.5; color: muted }
 
 
                             RowLayout {
@@ -770,7 +770,7 @@ ApplicationWindow {
                                             }
                                         }
 
-                                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: nexusEngine.setThemeMode(modelData.lightCard) }
+                                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: odinEngine.setThemeMode(modelData.lightCard) }
                                     }
                                 }
                             }
@@ -782,18 +782,18 @@ ApplicationWindow {
                                     id: wallCol; anchors.fill: parent; anchors.margins: 12; spacing: 8
                                     Text { text: "DESKTOP WALLPAPERS"; font.family: "JetBrains Mono"; font.pixelSize: 10; color: muted }
                                     Text {
-                                        visible: nexusEngine.wallpapers.length === 0
+                                        visible: odinEngine.wallpapers.length === 0
                                         text: "Drop images into ~/Pictures to see live wallpaper thumbnails here."
                                         font.family: "Manrope"; font.pixelSize: 12; color: muted
                                     }
                                     GridLayout {
-                                        visible: nexusEngine.wallpapers.length > 0
+                                        visible: odinEngine.wallpapers.length > 0
                                         Layout.fillWidth: true; columns: 4; columnSpacing: 8; rowSpacing: 8
                                         Repeater {
-                                            model: nexusEngine.wallpapers
+                                            model: odinEngine.wallpapers
                                             delegate: PxBox {
                                                 required property var modelData
-                                                readonly property bool isCur: nexusEngine.activeWallpaper === modelData.path
+                                                readonly property bool isCur: odinEngine.activeWallpaper === modelData.path
                                                 Layout.fillWidth: true; Layout.preferredHeight: 82; radius: 8
                                                 color: bg; borderColor: isCur ? accent : stroke; borderWidth: isCur ? 1.5 : 1
                                                 Image {
@@ -801,7 +801,7 @@ ApplicationWindow {
                                                     source: "file://" + modelData.path
                                                     sourceSize.width: 240; fillMode: Image.PreserveAspectCrop; asynchronous: true
                                                 }
-                                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: nexusEngine.applyWallpaper(modelData.path) }
+                                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: odinEngine.applyWallpaper(modelData.path) }
                                             }
                                         }
                                     }
@@ -818,20 +818,20 @@ ApplicationWindow {
                                     RowLayout {
                                         Layout.fillWidth: true; spacing: 12
                                         Text { Layout.preferredWidth: 110; text: "CORNER RADIUS"; font.family: "JetBrains Mono"; font.pixelSize: 10; color: muted }
-                                        NxSlider { Layout.fillWidth: true; from: 0; to: 22; value: nexusEngine.cornerRadius; onMovedValue: function(v) { nexusEngine.setWindowGeometry(nexusEngine.gapsIn, nexusEngine.gapsOut, v, nexusEngine.borderSize) } }
-                                        Text { Layout.preferredWidth: 42; horizontalAlignment: Text.AlignRight; text: nexusEngine.cornerRadius + "px"; font.family: "JetBrains Mono"; font.pixelSize: 11; color: fg }
+                                        NxSlider { Layout.fillWidth: true; from: 0; to: 22; value: odinEngine.cornerRadius; onMovedValue: function(v) { odinEngine.setWindowGeometry(odinEngine.gapsIn, odinEngine.gapsOut, v, odinEngine.borderSize) } }
+                                        Text { Layout.preferredWidth: 42; horizontalAlignment: Text.AlignRight; text: odinEngine.cornerRadius + "px"; font.family: "JetBrains Mono"; font.pixelSize: 11; color: fg }
                                     }
                                     RowLayout {
                                         Layout.fillWidth: true; spacing: 12
                                         Text { Layout.preferredWidth: 110; text: "OUTER GAPS"; font.family: "JetBrains Mono"; font.pixelSize: 10; color: muted }
-                                        NxSlider { Layout.fillWidth: true; from: 0; to: 32; value: nexusEngine.gapsOut; fillCol: moss; onMovedValue: function(v) { nexusEngine.setWindowGeometry(nexusEngine.gapsIn, v, nexusEngine.cornerRadius, nexusEngine.borderSize) } }
-                                        Text { Layout.preferredWidth: 42; horizontalAlignment: Text.AlignRight; text: nexusEngine.gapsOut + "px"; font.family: "JetBrains Mono"; font.pixelSize: 11; color: fg }
+                                        NxSlider { Layout.fillWidth: true; from: 0; to: 32; value: odinEngine.gapsOut; fillCol: moss; onMovedValue: function(v) { odinEngine.setWindowGeometry(odinEngine.gapsIn, v, odinEngine.cornerRadius, odinEngine.borderSize) } }
+                                        Text { Layout.preferredWidth: 42; horizontalAlignment: Text.AlignRight; text: odinEngine.gapsOut + "px"; font.family: "JetBrains Mono"; font.pixelSize: 11; color: fg }
                                     }
                                     RowLayout {
                                         Layout.fillWidth: true; spacing: 12
                                         Text { Layout.preferredWidth: 110; text: "BORDER WIDTH"; font.family: "JetBrains Mono"; font.pixelSize: 10; color: muted }
-                                        NxSlider { Layout.fillWidth: true; from: 0; to: 4; value: nexusEngine.borderSize; fillCol: slate; onMovedValue: function(v) { nexusEngine.setWindowGeometry(nexusEngine.gapsIn, nexusEngine.gapsOut, nexusEngine.cornerRadius, v) } }
-                                        Text { Layout.preferredWidth: 42; horizontalAlignment: Text.AlignRight; text: nexusEngine.borderSize + "px"; font.family: "JetBrains Mono"; font.pixelSize: 11; color: fg }
+                                        NxSlider { Layout.fillWidth: true; from: 0; to: 4; value: odinEngine.borderSize; fillCol: slate; onMovedValue: function(v) { odinEngine.setWindowGeometry(odinEngine.gapsIn, odinEngine.gapsOut, odinEngine.cornerRadius, v) } }
+                                        Text { Layout.preferredWidth: 42; horizontalAlignment: Text.AlignRight; text: odinEngine.borderSize + "px"; font.family: "JetBrains Mono"; font.pixelSize: 11; color: fg }
                                     }
                                 }
                             }
@@ -839,7 +839,7 @@ ApplicationWindow {
 
                         // ==================== 5. SOUND ====================
                         ColumnLayout {
-                            visible: nexusEngine.activePage === "audio"
+                            visible: odinEngine.activePage === "audio"
                             Layout.fillWidth: true; spacing: 12
 
                             PxBox {
@@ -850,28 +850,28 @@ ApplicationWindow {
                                     RowLayout {
                                         Layout.fillWidth: true; spacing: 12
                                         Text { Layout.preferredWidth: 74; text: "OUTPUT"; font.family: "JetBrains Mono"; font.pixelSize: 10; color: muted }
-                                        NxSlider { Layout.fillWidth: true; from: 0; to: 150; value: nexusEngine.masterVolume; fillCol: nexusEngine.masterMuted ? muted : accent; onMovedValue: function(v) { nexusEngine.setMasterVolume(v) } }
-                                        Text { Layout.preferredWidth: 44; horizontalAlignment: Text.AlignRight; text: nexusEngine.masterVolume + "%"; font.family: "JetBrains Mono"; font.pixelSize: 11; font.bold: true; color: fg }
+                                        NxSlider { Layout.fillWidth: true; from: 0; to: 150; value: odinEngine.masterVolume; fillCol: odinEngine.masterMuted ? muted : accent; onMovedValue: function(v) { odinEngine.setMasterVolume(v) } }
+                                        Text { Layout.preferredWidth: 44; horizontalAlignment: Text.AlignRight; text: odinEngine.masterVolume + "%"; font.family: "JetBrains Mono"; font.pixelSize: 11; font.bold: true; color: fg }
                                         PxBox {
                                             height: 26; width: 56; radius: 7; color: bg; borderColor: stroke; borderWidth: 1
                                             Text { anchors.centerIn: parent; text: "Test"; font.family: "Manrope"; font.pixelSize: 11; color: fg }
-                                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: nexusEngine.playTestSound() }
+                                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: odinEngine.playTestSound() }
                                         }
                                         PxBox {
-                                            height: 26; width: 62; radius: 7; color: nexusEngine.masterMuted ? danger : bg; borderColor: nexusEngine.masterMuted ? danger : stroke; borderWidth: 1
-                                            Text { anchors.centerIn: parent; text: nexusEngine.masterMuted ? "Muted" : "Mute"; font.family: "Manrope"; font.pixelSize: 11; color: nexusEngine.masterMuted ? accentFg : fg }
-                                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: nexusEngine.toggleMasterMute() }
+                                            height: 26; width: 62; radius: 7; color: odinEngine.masterMuted ? danger : bg; borderColor: odinEngine.masterMuted ? danger : stroke; borderWidth: 1
+                                            Text { anchors.centerIn: parent; text: odinEngine.masterMuted ? "Muted" : "Mute"; font.family: "Manrope"; font.pixelSize: 11; color: odinEngine.masterMuted ? accentFg : fg }
+                                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: odinEngine.toggleMasterMute() }
                                         }
                                     }
                                     RowLayout {
                                         Layout.fillWidth: true; spacing: 12
                                         Text { Layout.preferredWidth: 74; text: "INPUT MIC"; font.family: "JetBrains Mono"; font.pixelSize: 10; color: muted }
-                                        NxSlider { Layout.fillWidth: true; from: 0; to: 150; value: nexusEngine.micVolume; fillCol: nexusEngine.micMuted ? muted : moss; onMovedValue: function(v) { nexusEngine.setMicVolume(v) } }
-                                        Text { Layout.preferredWidth: 44; horizontalAlignment: Text.AlignRight; text: nexusEngine.micVolume + "%"; font.family: "JetBrains Mono"; font.pixelSize: 11; font.bold: true; color: fg }
+                                        NxSlider { Layout.fillWidth: true; from: 0; to: 150; value: odinEngine.micVolume; fillCol: odinEngine.micMuted ? muted : moss; onMovedValue: function(v) { odinEngine.setMicVolume(v) } }
+                                        Text { Layout.preferredWidth: 44; horizontalAlignment: Text.AlignRight; text: odinEngine.micVolume + "%"; font.family: "JetBrains Mono"; font.pixelSize: 11; font.bold: true; color: fg }
                                         PxBox {
-                                            height: 26; width: 62; radius: 7; color: nexusEngine.micMuted ? danger : bg; borderColor: nexusEngine.micMuted ? danger : stroke; borderWidth: 1
-                                            Text { anchors.centerIn: parent; text: nexusEngine.micMuted ? "Muted" : "Mute"; font.family: "Manrope"; font.pixelSize: 11; color: nexusEngine.micMuted ? accentFg : fg }
-                                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: nexusEngine.toggleMicMute() }
+                                            height: 26; width: 62; radius: 7; color: odinEngine.micMuted ? danger : bg; borderColor: odinEngine.micMuted ? danger : stroke; borderWidth: 1
+                                            Text { anchors.centerIn: parent; text: odinEngine.micMuted ? "Muted" : "Mute"; font.family: "Manrope"; font.pixelSize: 11; color: odinEngine.micMuted ? accentFg : fg }
+                                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: odinEngine.toggleMicMute() }
                                         }
                                     }
                                 }
@@ -884,7 +884,7 @@ ApplicationWindow {
                                     id: sinkCol; anchors.fill: parent; anchors.margins: 12; spacing: 6
                                     Text { text: "OUTPUT DEVICES"; font.family: "JetBrains Mono"; font.pixelSize: 10; color: muted }
                                     Repeater {
-                                        model: nexusEngine.audioSinks
+                                        model: odinEngine.audioSinks
                                         delegate: PxBox {
                                             required property var modelData
                                             Layout.fillWidth: true; Layout.preferredHeight: 38; radius: 8
@@ -894,7 +894,7 @@ ApplicationWindow {
                                                 Text { Layout.fillWidth: true; text: modelData.desc; textFormat: Text.PlainText; elide: Text.ElideRight; font.family: "Manrope"; font.pixelSize: 12; font.bold: modelData.isDefault; color: fg }
                                                 Text { visible: modelData.isDefault; text: "ACTIVE"; font.family: "JetBrains Mono"; font.pixelSize: 10; font.bold: true; color: accent }
                                             }
-                                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: nexusEngine.setDefaultSink(modelData.name) }
+                                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: odinEngine.setDefaultSink(modelData.name) }
                                         }
                                     }
                                 }
@@ -906,9 +906,9 @@ ApplicationWindow {
                                 ColumnLayout {
                                     id: appStreamCol; anchors.fill: parent; anchors.margins: 12; spacing: 8
                                     Text { text: "APP VOLUME MIXER"; font.family: "JetBrains Mono"; font.pixelSize: 10; color: muted }
-                                    Text { visible: nexusEngine.audioStreams.length === 0; text: "No active audio streams."; font.family: "Manrope"; font.pixelSize: 12; color: muted }
+                                    Text { visible: odinEngine.audioStreams.length === 0; text: "No active audio streams."; font.family: "Manrope"; font.pixelSize: 12; color: muted }
                                     Repeater {
-                                        model: nexusEngine.audioStreams
+                                        model: odinEngine.audioStreams
                                         delegate: PxBox {
                                             required property var modelData
                                             Layout.fillWidth: true; Layout.preferredHeight: 46; radius: 8
@@ -916,12 +916,12 @@ ApplicationWindow {
                                             RowLayout {
                                                 anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 10; spacing: 10
                                                 Text { Layout.preferredWidth: 140; text: modelData.appName; textFormat: Text.PlainText; elide: Text.ElideRight; font.family: "Manrope"; font.pixelSize: 12; font.bold: true; color: fg }
-                                                NxSlider { Layout.fillWidth: true; from: 0; to: 150; value: modelData.volume; fillCol: modelData.muted ? muted : moss; onMovedValue: function(v) { nexusEngine.setStreamVolume(modelData.id, v) } }
+                                                NxSlider { Layout.fillWidth: true; from: 0; to: 150; value: modelData.volume; fillCol: modelData.muted ? muted : moss; onMovedValue: function(v) { odinEngine.setStreamVolume(modelData.id, v) } }
                                                 Text { Layout.preferredWidth: 40; horizontalAlignment: Text.AlignRight; text: modelData.volume + "%"; font.family: "JetBrains Mono"; font.pixelSize: 11; color: fg }
                                                 PxBox {
                                                     height: 24; width: 54; radius: 6; color: modelData.muted ? danger : surface; borderColor: modelData.muted ? danger : stroke; borderWidth: 1
                                                     Text { anchors.centerIn: parent; text: modelData.muted ? "Off" : "Mute"; font.family: "Manrope"; font.pixelSize: 10; color: modelData.muted ? accentFg : fg }
-                                                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: nexusEngine.toggleStreamMute(modelData.id) }
+                                                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: odinEngine.toggleStreamMute(modelData.id) }
                                                 }
                                             }
                                         }
@@ -932,7 +932,7 @@ ApplicationWindow {
 
                         // ==================== 6. DISPLAY ====================
                         ColumnLayout {
-                            visible: nexusEngine.activePage === "display"
+                            visible: odinEngine.activePage === "display"
                             Layout.fillWidth: true; spacing: 12
 
                             PxBox {
@@ -941,7 +941,7 @@ ApplicationWindow {
                                 Row {
                                     anchors.centerIn: parent; spacing: 12
                                     Repeater {
-                                        model: nexusEngine.monitors
+                                        model: odinEngine.monitors
                                         delegate: PxBox {
                                             required property var modelData
                                             required property int index
@@ -959,7 +959,7 @@ ApplicationWindow {
                             }
 
                             Repeater {
-                            model: nexusEngine.monitors
+                            model: odinEngine.monitors
                             delegate: PxBox {
                                 id: monCard
                                 required property var modelData
@@ -981,7 +981,7 @@ ApplicationWindow {
                                                 readonly property bool curScale: monCard.mon.scale === modelData
                                                 height: 26; width: 54; radius: 6; color: curScale ? accent : bg; borderColor: curScale ? accent : stroke; borderWidth: 1
                                                 Text { anchors.centerIn: parent; text: modelData + "x"; font.family: "JetBrains Mono"; font.pixelSize: 10; font.bold: curScale; color: curScale ? accentFg : fg }
-                                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: nexusEngine.applyMonitor(monCard.mon.name, monCard.mon.currentMode, modelData) }
+                                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: odinEngine.applyMonitor(monCard.mon.name, monCard.mon.currentMode, modelData) }
                                             }
                                         }
                                     }
@@ -999,7 +999,7 @@ ApplicationWindow {
                                                 Text { id: mTxt; anchors.centerIn: parent; text: modelData; font.family: "JetBrains Mono"; font.pixelSize: 10; font.bold: curMode; color: curMode ? moss : fg }
                                                 MouseArea {
                                                     anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                                                    onClicked: nexusEngine.applyMonitor(monCard.mon.name, modelData, monCard.mon.scale)
+                                                    onClicked: odinEngine.applyMonitor(monCard.mon.name, modelData, monCard.mon.scale)
                                                 }
                                             }
                                         }
@@ -1016,13 +1016,13 @@ ApplicationWindow {
                                                 verticalAlignment: TextInput.AlignVCenter
                                                 font.family: "JetBrains Mono"; font.pixelSize: 11; color: fg; selectByMouse: true
                                                 text: monCard.mon.currentMode.replace("Hz", "")
-                                                Keys.onReturnPressed: nexusEngine.applyMonitor(monCard.mon.name, text, monCard.mon.scale)
+                                                Keys.onReturnPressed: odinEngine.applyMonitor(monCard.mon.name, text, monCard.mon.scale)
                                             }
                                         }
                                         PxBox {
                                             height: 28; width: 68; radius: 6; color: accent; borderColor: accent; borderWidth: 1
                                             Text { anchors.centerIn: parent; text: "Apply"; font.family: "Manrope"; font.pixelSize: 11; font.bold: true; color: accentFg }
-                                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: nexusEngine.applyMonitor(monCard.mon.name, customModeIn.text, monCard.mon.scale) }
+                                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: odinEngine.applyMonitor(monCard.mon.name, customModeIn.text, monCard.mon.scale) }
                                         }
                                     }
                                 }
@@ -1037,16 +1037,16 @@ ApplicationWindow {
                                     RowLayout {
                                         Layout.fillWidth: true; spacing: 12
                                         Text { Layout.preferredWidth: 100; text: "BRIGHTNESS"; font.family: "JetBrains Mono"; font.pixelSize: 10; color: muted }
-                                        NxSlider { visible: nexusEngine.brightnessAvailable; Layout.fillWidth: true; from: 5; to: 100; value: nexusEngine.brightness; onMovedValue: function(v) { nexusEngine.setBrightness(v) } }
-                                        Text { visible: nexusEngine.brightnessAvailable; Layout.preferredWidth: 42; horizontalAlignment: Text.AlignRight; text: nexusEngine.brightness + "%"; font.family: "JetBrains Mono"; font.pixelSize: 11; color: fg }
-                                        Text { visible: !nexusEngine.brightnessAvailable; Layout.fillWidth: true; text: "Hardware backlight unavailable on virtual/external display."; font.family: "Manrope"; font.pixelSize: 12; color: muted }
+                                        NxSlider { visible: odinEngine.brightnessAvailable; Layout.fillWidth: true; from: 5; to: 100; value: odinEngine.brightness; onMovedValue: function(v) { odinEngine.setBrightness(v) } }
+                                        Text { visible: odinEngine.brightnessAvailable; Layout.preferredWidth: 42; horizontalAlignment: Text.AlignRight; text: odinEngine.brightness + "%"; font.family: "JetBrains Mono"; font.pixelSize: 11; color: fg }
+                                        Text { visible: !odinEngine.brightnessAvailable; Layout.fillWidth: true; text: "Hardware backlight unavailable on virtual/external display."; font.family: "Manrope"; font.pixelSize: 12; color: muted }
                                     }
                                     RowLayout {
                                         Layout.fillWidth: true; spacing: 12
                                         Text { Layout.preferredWidth: 100; text: "NIGHT LIGHT"; font.family: "JetBrains Mono"; font.pixelSize: 10; color: muted }
-                                        NxSlider { Layout.fillWidth: true; from: 2500; to: 6000; value: nexusEngine.nightLightTemp; fillCol: nexusEngine.nightLightActive ? accent : muted; onMovedValue: function(v) { nexusEngine.setNightLight(true, v) } }
-                                        Text { Layout.preferredWidth: 52; horizontalAlignment: Text.AlignRight; text: nexusEngine.nightLightTemp + "K"; font.family: "JetBrains Mono"; font.pixelSize: 11; color: fg }
-                                        NxToggle { checked: nexusEngine.nightLightActive; onToggled: function(v) { nexusEngine.setNightLight(v, nexusEngine.nightLightTemp) } }
+                                        NxSlider { Layout.fillWidth: true; from: 2500; to: 6000; value: odinEngine.nightLightTemp; fillCol: odinEngine.nightLightActive ? accent : muted; onMovedValue: function(v) { odinEngine.setNightLight(true, v) } }
+                                        Text { Layout.preferredWidth: 52; horizontalAlignment: Text.AlignRight; text: odinEngine.nightLightTemp + "K"; font.family: "JetBrains Mono"; font.pixelSize: 11; color: fg }
+                                        NxToggle { checked: odinEngine.nightLightActive; onToggled: function(v) { odinEngine.setNightLight(v, odinEngine.nightLightTemp) } }
                                     }
                                 }
                             }
@@ -1054,7 +1054,7 @@ ApplicationWindow {
 
                         // ==================== 7. MOUSE & KEYBOARD ====================
                         ColumnLayout {
-                            visible: nexusEngine.activePage === "input"
+                            visible: odinEngine.activePage === "input"
                             Layout.fillWidth: true; spacing: 12
 
                             PxBox {
@@ -1067,8 +1067,8 @@ ApplicationWindow {
                                     RowLayout {
                                         Layout.fillWidth: true; spacing: 12
                                         Text { Layout.preferredWidth: 120; text: "POINTER SPEED"; font.family: "JetBrains Mono"; font.pixelSize: 10; color: muted }
-                                        NxSlider { Layout.fillWidth: true; from: -1.0; to: 1.0; stepSize: 0.05; value: nexusEngine.pointerSpeed; onMovedValue: function(v) { nexusEngine.setPointerSpeed(v) } }
-                                        Text { Layout.preferredWidth: 46; horizontalAlignment: Text.AlignRight; text: (nexusEngine.pointerSpeed >= 0 ? "+" : "") + nexusEngine.pointerSpeed.toFixed(2); font.family: "JetBrains Mono"; font.pixelSize: 11; color: fg }
+                                        NxSlider { Layout.fillWidth: true; from: -1.0; to: 1.0; stepSize: 0.05; value: odinEngine.pointerSpeed; onMovedValue: function(v) { odinEngine.setPointerSpeed(v) } }
+                                        Text { Layout.preferredWidth: 46; horizontalAlignment: Text.AlignRight; text: (odinEngine.pointerSpeed >= 0 ? "+" : "") + odinEngine.pointerSpeed.toFixed(2); font.family: "JetBrains Mono"; font.pixelSize: 11; color: fg }
                                     }
 
                                     RowLayout {
@@ -1082,10 +1082,10 @@ ApplicationWindow {
                                             model: ["flat", "adaptive"]
                                             delegate: PxBox {
                                                 required property string modelData
-                                                readonly property bool act: nexusEngine.accelProfile === modelData
+                                                readonly property bool act: odinEngine.accelProfile === modelData
                                                 height: 28; width: 82; radius: 7; color: act ? accent : bg; borderColor: act ? accent : stroke; borderWidth: 1
                                                 Text { anchors.centerIn: parent; text: modelData === "flat" ? "Flat (Raw)" : "Adaptive"; font.family: "Manrope"; font.pixelSize: 11; font.bold: act; color: act ? accentFg : fg }
-                                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: nexusEngine.setAccelProfile(modelData) }
+                                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: odinEngine.setAccelProfile(modelData) }
                                             }
                                         }
                                     }
@@ -1093,7 +1093,7 @@ ApplicationWindow {
                                     RowLayout {
                                         Layout.fillWidth: true
                                         Text { Layout.fillWidth: true; text: "Reverse / Natural Mouse Scroll"; font.family: "Manrope"; font.pixelSize: 13; color: fg }
-                                        NxToggle { checked: nexusEngine.naturalScroll; onToggled: function(v) { nexusEngine.setNaturalScroll(v) } }
+                                        NxToggle { checked: odinEngine.naturalScroll; onToggled: function(v) { odinEngine.setNaturalScroll(v) } }
                                     }
                                 }
                             }
@@ -1107,24 +1107,24 @@ ApplicationWindow {
                                     RowLayout {
                                         Layout.fillWidth: true
                                         Text { Layout.fillWidth: true; text: "Touchpad Tap-to-Click"; font.family: "Manrope"; font.pixelSize: 13; color: fg }
-                                        NxToggle { checked: nexusEngine.tapToClick; onToggled: function(v) { nexusEngine.setTapToClick(v) } }
+                                        NxToggle { checked: odinEngine.tapToClick; onToggled: function(v) { odinEngine.setTapToClick(v) } }
                                     }
                                     RowLayout {
                                         Layout.fillWidth: true
                                         Text { Layout.fillWidth: true; text: "Touchpad Natural Scrolling"; font.family: "Manrope"; font.pixelSize: 13; color: fg }
-                                        NxToggle { checked: nexusEngine.touchpadNaturalScroll; onToggled: function(v) { nexusEngine.setTouchpadNaturalScroll(v) } }
+                                        NxToggle { checked: odinEngine.touchpadNaturalScroll; onToggled: function(v) { odinEngine.setTouchpadNaturalScroll(v) } }
                                     }
                                     RowLayout {
                                         Layout.fillWidth: true; spacing: 12
                                         Text { Layout.preferredWidth: 120; text: "KEY REPEAT RATE"; font.family: "JetBrains Mono"; font.pixelSize: 10; color: muted }
-                                        NxSlider { Layout.fillWidth: true; from: 15; to: 70; value: nexusEngine.repeatRate; fillCol: moss; onMovedValue: function(v) { nexusEngine.setKeyboardRepeat(v, nexusEngine.repeatDelay) } }
-                                        Text { Layout.preferredWidth: 52; horizontalAlignment: Text.AlignRight; text: nexusEngine.repeatRate + "/s"; font.family: "JetBrains Mono"; font.pixelSize: 11; color: fg }
+                                        NxSlider { Layout.fillWidth: true; from: 15; to: 70; value: odinEngine.repeatRate; fillCol: moss; onMovedValue: function(v) { odinEngine.setKeyboardRepeat(v, odinEngine.repeatDelay) } }
+                                        Text { Layout.preferredWidth: 52; horizontalAlignment: Text.AlignRight; text: odinEngine.repeatRate + "/s"; font.family: "JetBrains Mono"; font.pixelSize: 11; color: fg }
                                     }
                                     RowLayout {
                                         Layout.fillWidth: true; spacing: 12
                                         Text { Layout.preferredWidth: 120; text: "REPEAT DELAY"; font.family: "JetBrains Mono"; font.pixelSize: 10; color: muted }
-                                        NxSlider { Layout.fillWidth: true; from: 150; to: 650; stepSize: 10; value: nexusEngine.repeatDelay; fillCol: slate; onMovedValue: function(v) { nexusEngine.setKeyboardRepeat(nexusEngine.repeatRate, v) } }
-                                        Text { Layout.preferredWidth: 52; horizontalAlignment: Text.AlignRight; text: nexusEngine.repeatDelay + "ms"; font.family: "JetBrains Mono"; font.pixelSize: 11; color: fg }
+                                        NxSlider { Layout.fillWidth: true; from: 150; to: 650; stepSize: 10; value: odinEngine.repeatDelay; fillCol: slate; onMovedValue: function(v) { odinEngine.setKeyboardRepeat(odinEngine.repeatRate, v) } }
+                                        Text { Layout.preferredWidth: 52; horizontalAlignment: Text.AlignRight; text: odinEngine.repeatDelay + "ms"; font.family: "JetBrains Mono"; font.pixelSize: 11; color: fg }
                                     }
                                 }
                             }
@@ -1132,7 +1132,7 @@ ApplicationWindow {
 
                         // ==================== 8. POWER & BATTERY ====================
                         ColumnLayout {
-                            visible: nexusEngine.activePage === "power"
+                            visible: odinEngine.activePage === "power"
                             Layout.fillWidth: true; spacing: 12
 
                             PxBox {
@@ -1144,10 +1144,10 @@ ApplicationWindow {
                                     RowLayout {
                                         Layout.fillWidth: true; spacing: 8
                                         Repeater {
-                                            model: nexusEngine.availableProfiles
+                                            model: odinEngine.availableProfiles
                                             delegate: PxBox {
                                                 required property string modelData
-                                                readonly property bool act: nexusEngine.powerProfile === modelData
+                                                readonly property bool act: odinEngine.powerProfile === modelData
                                                 Layout.fillWidth: true; Layout.preferredHeight: 56; radius: 9
                                                 color: act ? elevated : bg; borderColor: act ? accent : stroke; borderWidth: 1
                                                 Column {
@@ -1155,7 +1155,7 @@ ApplicationWindow {
                                                     Text { anchors.horizontalCenter: parent.horizontalCenter; text: modelData === "power-saver" ? "Best Power Efficiency" : (modelData === "performance" ? "Best Performance" : "Balanced"); font.family: "Manrope"; font.pixelSize: 12; font.bold: true; color: act ? accent : fg }
                                                     Text { anchors.horizontalCenter: parent.horizontalCenter; text: modelData; font.family: "JetBrains Mono"; font.pixelSize: 10; color: muted }
                                                 }
-                                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: nexusEngine.setPowerProfile(modelData) }
+                                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: odinEngine.setPowerProfile(modelData) }
                                             }
                                         }
                                     }
@@ -1167,17 +1167,17 @@ ApplicationWindow {
                                 color: surface; borderColor: stroke; borderWidth: 1
                                 RowLayout {
                                     anchors.fill: parent; anchors.margins: 14; spacing: 14
-                                    NexusIcon { name: "power"; size: 22; color: nexusEngine.batteryPresent ? moss : muted }
+                                    OdinIcon { name: "power"; size: 22; color: odinEngine.batteryPresent ? moss : muted }
                                     ColumnLayout {
                                         Layout.fillWidth: true; spacing: 4
-                                        Text { text: nexusEngine.batteryPresent ? (nexusEngine.batteryPercent + "%  \u00B7  " + nexusEngine.batteryStatus) : nexusEngine.batteryStatus; font.family: "Manrope"; font.pixelSize: 15; font.bold: true; color: fg }
+                                        Text { text: odinEngine.batteryPresent ? (odinEngine.batteryPercent + "%  \u00B7  " + odinEngine.batteryStatus) : odinEngine.batteryStatus; font.family: "Manrope"; font.pixelSize: 15; font.bold: true; color: fg }
                                         Text {
-                                            text: nexusEngine.batteryPresent ? ((nexusEngine.batteryWatts.length > 0 ? ("Draw: " + nexusEngine.batteryWatts + "  \u00B7  ") : "") + (nexusEngine.batteryHealth.length > 0 ? nexusEngine.batteryHealth : "Healthy cell telemetry")) : "Running on desktop/VM AC power."
+                                            text: odinEngine.batteryPresent ? ((odinEngine.batteryWatts.length > 0 ? ("Draw: " + odinEngine.batteryWatts + "  \u00B7  ") : "") + (odinEngine.batteryHealth.length > 0 ? odinEngine.batteryHealth : "Healthy cell telemetry")) : "Running on desktop/VM AC power."
                                             font.family: "JetBrains Mono"; font.pixelSize: 11; color: muted
                                         }
                                         PxBox {
-                                            visible: nexusEngine.batteryPresent; Layout.fillWidth: true; height: 6; radius: 3; color: bg; borderColor: stroke; borderWidth: 1
-                                            PxBox { width: parent.width * (nexusEngine.batteryPercent / 100.0); height: parent.height; radius: 3; borderWidth: 0; color: nexusEngine.batteryPercent <= 20 ? danger : moss }
+                                            visible: odinEngine.batteryPresent; Layout.fillWidth: true; height: 6; radius: 3; color: bg; borderColor: stroke; borderWidth: 1
+                                            PxBox { width: parent.width * (odinEngine.batteryPercent / 100.0); height: parent.height; radius: 3; borderWidth: 0; color: odinEngine.batteryPercent <= 20 ? danger : moss }
                                         }
                                     }
                                 }
@@ -1186,29 +1186,29 @@ ApplicationWindow {
 
                         // ==================== 9. PRIVACY & SECURITY ====================
                         ColumnLayout {
-                            visible: nexusEngine.activePage === "privacy"
+                            visible: odinEngine.activePage === "privacy"
                             Layout.fillWidth: true; spacing: 12
 
                             PxBox {
                                 Layout.fillWidth: true; implicitHeight: fwCol.implicitHeight + 24; radius: 12
-                                color: surface; borderColor: nexusEngine.firewallActive ? moss : stroke; borderWidth: 1
+                                color: surface; borderColor: odinEngine.firewallActive ? moss : stroke; borderWidth: 1
                                 ColumnLayout {
                                     id: fwCol; anchors.fill: parent; anchors.margins: 12; spacing: 8
                                     RowLayout {
                                         Layout.fillWidth: true; spacing: 10
-                                        NexusIcon { name: "privacy"; size: 18; color: nexusEngine.firewallActive ? moss : danger }
+                                        OdinIcon { name: "privacy"; size: 18; color: odinEngine.firewallActive ? moss : danger }
                                         ColumnLayout {
                                             Layout.fillWidth: true; spacing: 1
                                             Text { text: "Paradox Firewall (firewalld)"; font.family: "Manrope"; font.pixelSize: 13; font.bold: true; color: fg }
-                                            Text { text: nexusEngine.firewallActive ? ("Active  \u00B7  Zone: " + nexusEngine.firewallZone) : "Firewall is currently stopped"; font.family: "JetBrains Mono"; font.pixelSize: 10; color: muted }
+                                            Text { text: odinEngine.firewallActive ? ("Active  \u00B7  Zone: " + odinEngine.firewallZone) : "Firewall is currently stopped"; font.family: "JetBrains Mono"; font.pixelSize: 10; color: muted }
                                         }
-                                        NxToggle { checked: nexusEngine.firewallActive; onToggled: function(v) { nexusEngine.toggleFirewall(v) } }
+                                        NxToggle { checked: odinEngine.firewallActive; onToggled: function(v) { odinEngine.toggleFirewall(v) } }
                                     }
                                     Flow {
-                                        visible: nexusEngine.firewallActive && nexusEngine.firewallServices.length > 0
+                                        visible: odinEngine.firewallActive && odinEngine.firewallServices.length > 0
                                         Layout.fillWidth: true; spacing: 6
                                         Repeater {
-                                            model: nexusEngine.firewallServices
+                                            model: odinEngine.firewallServices
                                             delegate: PxBox {
                                                 required property string modelData
                                                 height: 22; width: fwSvc.implicitWidth + 14; radius: 5; color: bg; borderColor: stroke; borderWidth: 1
@@ -1227,9 +1227,9 @@ ApplicationWindow {
                                     ColumnLayout {
                                         Layout.fillWidth: true; spacing: 1
                                         Text { text: "Remote SSH Access (sshd)"; font.family: "Manrope"; font.pixelSize: 13; font.bold: true; color: fg }
-                                        Text { text: nexusEngine.sshdActive ? "Listening for SSH connections" : "SSH server stopped"; font.family: "JetBrains Mono"; font.pixelSize: 10; color: muted }
+                                        Text { text: odinEngine.sshdActive ? "Listening for SSH connections" : "SSH server stopped"; font.family: "JetBrains Mono"; font.pixelSize: 10; color: muted }
                                     }
-                                    NxToggle { checked: nexusEngine.sshdActive; onToggled: function(v) { nexusEngine.toggleSshd(v) } }
+                                    NxToggle { checked: odinEngine.sshdActive; onToggled: function(v) { odinEngine.toggleSshd(v) } }
                                 }
                             }
 
@@ -1246,7 +1246,7 @@ ApplicationWindow {
                                     PxBox {
                                         height: 30; width: 96; radius: 7; color: accent; borderColor: accent; borderWidth: 1
                                         Text { anchors.centerIn: parent; text: "Lock Now"; font.family: "Manrope"; font.pixelSize: 12; font.bold: true; color: accentFg }
-                                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: nexusEngine.lockScreenNow() }
+                                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: odinEngine.lockScreenNow() }
                                     }
                                 }
                             }
@@ -1262,9 +1262,9 @@ ApplicationWindow {
                     Rectangle { anchors.top: parent.top; width: parent.width; height: 1; color: stroke }
                     RowLayout {
                         anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 14
-                        Text { text: nexusEngine.busy ? "Applying system changes..." : ("Nexus  \u00B7  " + currentMeta.label); font.family: "JetBrains Mono"; font.pixelSize: 10; color: muted }
+                        Text { text: odinEngine.busy ? "Applying system changes..." : ("Odin  \u00B7  " + currentMeta.label); font.family: "JetBrains Mono"; font.pixelSize: 10; color: muted }
                         Item { Layout.fillWidth: true }
-                        Text { text: nexusEngine.statusText; textFormat: Text.PlainText; font.family: "JetBrains Mono"; font.pixelSize: 10; color: moss }
+                        Text { text: odinEngine.statusText; textFormat: Text.PlainText; font.family: "JetBrains Mono"; font.pixelSize: 10; color: moss }
                     }
                 }
             }
@@ -1284,7 +1284,7 @@ ApplicationWindow {
                 TextInput {
                     id: hostInput; anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10
                     verticalAlignment: TextInput.AlignVCenter; font.family: "JetBrains Mono"; font.pixelSize: 12; color: fg; selectByMouse: true
-                    Keys.onReturnPressed: { hostModal.close(); nexusEngine.setHostname(text) }
+                    Keys.onReturnPressed: { hostModal.close(); odinEngine.setHostname(text) }
                 }
             }
             RowLayout {
@@ -1298,7 +1298,7 @@ ApplicationWindow {
                 PxBox {
                     width: 84; height: 28; radius: 7; color: accent; borderColor: accent; borderWidth: 1
                     Text { anchors.centerIn: parent; text: "Save"; font.family: "Manrope"; font.pixelSize: 12; font.bold: true; color: accentFg }
-                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { hostModal.close(); nexusEngine.setHostname(hostInput.text) } }
+                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { hostModal.close(); odinEngine.setHostname(hostInput.text) } }
                 }
             }
         }
@@ -1317,7 +1317,7 @@ ApplicationWindow {
                     id: wifiPassInput; anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10
                     verticalAlignment: TextInput.AlignVCenter; echoMode: TextInput.Password
                     font.family: "Manrope"; font.pixelSize: 13; color: fg
-                    Keys.onReturnPressed: { wifiModal.close(); nexusEngine.connectWifi(pendingSsid, text) }
+                    Keys.onReturnPressed: { wifiModal.close(); odinEngine.connectWifi(pendingSsid, text) }
                 }
             }
             RowLayout {
@@ -1331,7 +1331,7 @@ ApplicationWindow {
                 PxBox {
                     width: 84; height: 28; radius: 7; color: accent; borderColor: accent; borderWidth: 1
                     Text { anchors.centerIn: parent; text: "Connect"; font.family: "Manrope"; font.pixelSize: 12; font.bold: true; color: accentFg }
-                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { wifiModal.close(); nexusEngine.connectWifi(pendingSsid, wifiPassInput.text) } }
+                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { wifiModal.close(); odinEngine.connectWifi(pendingSsid, wifiPassInput.text) } }
                 }
             }
         }
@@ -1350,7 +1350,7 @@ ApplicationWindow {
                 TextInput {
                     id: vpnPathInput; anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10
                     verticalAlignment: TextInput.AlignVCenter; font.family: "JetBrains Mono"; font.pixelSize: 12; color: fg; selectByMouse: true
-                    Keys.onReturnPressed: { vpnModal.close(); nexusEngine.importVpn(text) }
+                    Keys.onReturnPressed: { vpnModal.close(); odinEngine.importVpn(text) }
                 }
             }
             RowLayout {
@@ -1364,7 +1364,7 @@ ApplicationWindow {
                 PxBox {
                     width: 84; height: 28; radius: 7; color: accent; borderColor: accent; borderWidth: 1
                     Text { anchors.centerIn: parent; text: "Import"; font.family: "Manrope"; font.pixelSize: 12; font.bold: true; color: accentFg }
-                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { vpnModal.close(); nexusEngine.importVpn(vpnPathInput.text) } }
+                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { vpnModal.close(); odinEngine.importVpn(vpnPathInput.text) } }
                 }
             }
         }

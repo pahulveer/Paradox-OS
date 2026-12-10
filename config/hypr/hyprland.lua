@@ -257,13 +257,13 @@ hl.bind("SUPER + SHIFT + R", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.local/bin/p
 -- Load Paradox OS Universal Window & Titlebar System (applies to ALL apps)
 dofile(os.getenv("HOME") .. "/Paradox-OS/config/hypr/window-system.lua")
 
--- Paradox OS Nexus Hub
-hl.bind("SUPER + I", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.local/bin/nexus"))
+-- Paradox OS Odin Settings Hub
+hl.bind("SUPER + I", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.local/bin/odin"))
 
 -- Persist Nexus Mouse, Keyboard & Geometry Overrides
-local NEXUS_OVR = os.getenv("HOME") .. "/.config/paradox/nexus-overrides.lua"
-local nf = io.open(NEXUS_OVR, "r")
+local ODIN_OVR = os.getenv("HOME") .. "/.config/paradox/odin-overrides.lua"
+local nf = io.open(ODIN_OVR, "r")
 if nf then
     nf:close()
-    dofile(NEXUS_OVR)
+    dofile(ODIN_OVR)
 end

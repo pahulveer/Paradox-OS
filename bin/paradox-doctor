@@ -53,7 +53,7 @@ for alias_bin in shutter paradox-shot; do
 done
 
 # 2. Native C++20 / Qt6 Applications
-APPS=(rift pulse vault nexus aether scribe prism folio echo)
+APPS=(rift pulse vault odin aether scribe prism folio echo)
 for app in "${APPS[@]}"; do
     bin_path="$REPO/apps/$app/build/$app"
     link_path="$BIN_DIR/$app"
@@ -72,7 +72,7 @@ for app in "${APPS[@]}"; do
 done
 
 # 3. Desktop Entries & MIME Associations
-DESKTOPS=(rift pulse vault nexus aether scribe prism folio echo shutter)
+DESKTOPS=(rift pulse vault odin aether scribe prism folio echo shutter)
 for d in "${DESKTOPS[@]}"; do
     dsrc="$REPO/config/applications/$d.desktop"
     ddst="$APP_DIR/$d.desktop"

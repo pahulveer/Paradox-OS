@@ -150,7 +150,7 @@ hl.window_rule({
 
 hl.window_rule({
     name = "paradox-utility-float",
-    match = { class = "^(rift|Rift|pulse|Pulse|vault|Vault|nexus|Nexus|aether|Aether|scribe|Scribe|prism|Prism|folio|Folio|echo|Echo|paradox-tui|.*[Ss]wappy.*)$" },
+    match = { class = "^(rift|Rift|pulse|Pulse|vault|Vault|odin|Odin|aether|Aether|scribe|Scribe|prism|Prism|folio|Folio|echo|Echo|paradox-tui|.*[Ss]wappy.*)$" },
     float = true,
     center = true,
 })

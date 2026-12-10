@@ -11,7 +11,7 @@ cmake -S "$REPO/lib/paradox-ui/wallgen" -B "$REPO/lib/paradox-ui/wallgen/build" 
 cmake --build "$REPO/lib/paradox-ui/wallgen/build" -j"$(nproc)"
 "$REPO/lib/paradox-ui/wallgen/build/paradox-wallgen"
 
-APPS=(rift pulse vault nexus aether scribe prism folio echo)
+APPS=(rift pulse vault odin aether scribe prism folio echo)
 for app in "${APPS[@]}"; do
     echo "==> Building $app"
     cmake -S "$REPO/apps/$app" -B "$REPO/apps/$app/build" -DCMAKE_BUILD_TYPE=Release

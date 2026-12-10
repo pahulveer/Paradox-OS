@@ -3,7 +3,7 @@ import QtQuick.Shapes
 
 Item {
     id: root
-    property string name: "nexus"
+    property string name: "odin"
     property int size: 16
     property color color: "#ECEAE4"
     property real strokeWidth: 1.7
@@ -13,7 +13,7 @@ Item {
 
     function svgFor(n) {
         switch (n) {
-            case "nexus":           return "M 12 2.5 L 20.5 7.5 V 16.5 L 12 21.5 L 3.5 16.5 V 7.5 Z M 12 7.5 A 4.5 4.5 0 1 0 12 16.5 A 4.5 4.5 0 1 0 12 7.5"
+            case "odin":           return "M 12 2.5 L 20.5 7.5 V 16.5 L 12 21.5 L 3.5 16.5 V 7.5 Z M 12 7.5 A 4.5 4.5 0 1 0 12 16.5 A 4.5 4.5 0 1 0 12 7.5"
             case "system":          return "M 4 5.5 H 20 V 15 H 4 Z M 8 19 H 16 M 12 15 V 19"
             case "bluetooth":       return "M 7 7 L 17 17 L 12 21.5 V 2.5 L 17 7 L 7 17"
             case "network":         return "M 4 10 C 8.5 6 15.5 6 20 10 M 7 13.5 C 9.8 11 14.2 11 17 13.5 M 10.5 17 A 1.5 1.5 0 1 0 13.5 17 A 1.5 1.5 0 1 0 10.5 17"

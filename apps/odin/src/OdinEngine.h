@@ -6,7 +6,7 @@
 #include <QVariantList>
 #include <QVariantMap>
 
-class NexusEngine : public QObject {
+class OdinEngine : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool isLight READ isLight NOTIFY themeChanged)
     Q_PROPERTY(QString activePage READ activePage WRITE setActivePage NOTIFY activePageChanged)
@@ -84,7 +84,7 @@ class NexusEngine : public QObject {
     Q_PROPERTY(QVariantList searchCatalog READ searchCatalog CONSTANT)
 
 public:
-    explicit NexusEngine(QObject* parent = nullptr);
+    explicit OdinEngine(QObject* parent = nullptr);
 
     bool isLight() const { return m_isLight; }
     QString activePage() const { return m_activePage; }

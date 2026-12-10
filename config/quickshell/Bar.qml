@@ -18,7 +18,7 @@ Item {
         if (c.includes("firefox") || c.includes("chrom") || c.includes("brave") || c.includes("zen")) return "globe";
         if (c.includes("nautilus") || c.includes("thunar") || c.includes("dolphin") || c.includes("files")) return "folder";
         if (c.includes("code") || c.includes("codium") || c.includes("nvim")) return "code";
-        if (c.includes(Quickshell.env("HOME") + "/.local/bin/nexus", "--page=audio") || c.includes("pulseaudio")) return "sliders";
+        if (c.includes(Quickshell.env("HOME") + "/.local/bin/odin", "--page=audio") || c.includes("pulseaudio")) return "sliders";
         if (c.includes("mpv") || c.includes("vlc") || c.includes("spotify")) return "play";
         if (c.includes("loupe") || c.includes("swappy")) return "capture";
         return "window";

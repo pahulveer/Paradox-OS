@@ -1,9 +1,9 @@
 [Desktop Entry]
-Name=Nexus
+Name=Odin
 Comment=Paradox OS Settings & Hardware Control Hub
-Exec=/home/creberus/.local/bin/nexus
+Exec=/home/creberus/.local/bin/odin
 Icon=preferences-system
 Terminal=false
 Type=Application
 Categories=Settings;System;HardwareSettings;
-StartupWMClass=nexus
+StartupWMClass=odin

@@ -6,6 +6,7 @@
 #include <QGuiApplication>
 #include <QLocale>
 #include <QQmlApplicationEngine>
+#include <QQmlContext>
 #include <QQmlEngine>
 #include <QQuickStyle>
 
@@ -22,7 +23,8 @@ inline void configureEngine(QQmlApplicationEngine& engine) {
     QQuickStyle::setStyle("Basic");
     QLocale::setDefault(QLocale(QLocale::English, QLocale::UnitedStates));
     engine.addImportPath(QDir::homePath() + "/Paradox-OS/lib/paradox-ui/qml");
-    qmlRegisterSingletonInstance("ParadoxUI", 1, 0, "PxTheme", &PxTheme::instance());
+    engine.rootContext()->setContextProperty("PxTheme", &PxTheme::instance());
+    qmlRegisterSingletonInstance("ParadoxCore", 1, 0, "PxTheme", &PxTheme::instance());
 }
 
 } // namespace Paradox

@@ -1,5 +1,5 @@
 #include "ParadoxApp.h"
-#include "NexusEngine.h"
+#include "OdinEngine.h"
 
 #include <QCommandLineParser>
 #include <QDir>
@@ -12,9 +12,9 @@ int main(int argc, char* argv[]) {
     Paradox::initGraphics();
 
     QGuiApplication app(argc, argv);
-    app.setApplicationName("Nexus");
+    app.setApplicationName("Odin");
     app.setOrganizationName("Paradox-OS");
-    app.setDesktopFileName("nexus");
+    app.setDesktopFileName("odin");
 
     QCommandLineParser parser;
     parser.addHelpOption();
@@ -22,15 +22,15 @@ int main(int argc, char* argv[]) {
     parser.addOption(pageOpt);
     parser.process(app);
 
-    NexusEngine nexusEngine;
-    nexusEngine.setActivePage(parser.value(pageOpt));
-    nexusEngine.refreshActivePage();
+    OdinEngine odinEngine;
+    odinEngine.setActivePage(parser.value(pageOpt));
+    odinEngine.refreshActivePage();
 
     QQmlApplicationEngine engine;
     Paradox::configureEngine(engine);
-    engine.rootContext()->setContextProperty("nexusEngine", &nexusEngine);
+    engine.rootContext()->setContextProperty("odinEngine", &odinEngine);
 
-    const QString qmlDir = QDir::homePath() + "/Paradox-OS/apps/nexus/qml";
+    const QString qmlDir = QDir::homePath() + "/Paradox-OS/apps/odin/qml";
     engine.addImportPath(qmlDir);
     engine.load(QUrl::fromLocalFile(qmlDir + "/Main.qml"));
     if (engine.rootObjects().isEmpty())
