@@ -1,0 +1,176 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [ -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
+    export HYPRLAND_INSTANCE_SIGNATURE="$(ls -t "/run/user/$(id -u)/hypr/" 2>/dev/null | head -n1 || true)"
+fi
+
+STATE_DIR="$HOME/.config/paradox"
+STATE_FILE="$STATE_DIR/shutter-state.json"
+PID_FILE="$STATE_DIR/shutter-rec.pid"
+SHOT_DIR="$HOME/Pictures/Screenshots"
+VID_DIR="$HOME/Videos/Recordings"
+mkdir -p "$STATE_DIR" "$SHOT_DIR" "$VID_DIR"
+
+write_state() {
+    local rec="$1" mode="${2:-}" file="${3:-}" audio="${4:-none}" started="${5:-0}"
+    printf '{"recording":%s,"mode":"%s","file":"%s","audio":"%s","startedAt":%s}\n' \
+        "$rec" "$mode" "$file" "$audio" "$started" > "$STATE_FILE"
+}
+
+is_recording() {
+    [ -f "$PID_FILE" ] && kill -0 "$(cat "$PID_FILE" 2>/dev/null)" 2>/dev/null
+}
+
+stop_recording() {
+    if ! is_recording; then
+        rm -f "$PID_FILE"
+        write_state false
+        exit 0
+    fi
+    local pid file=""
+    pid="$(cat "$PID_FILE")"
+    if [ -f "$STATE_FILE" ]; then
+        file="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("file",""))' "$STATE_FILE" 2>/dev/null || true)"
+    fi
+    # SIGINT lets wf-recorder finalize the MP4 container cleanly
+    kill -INT "$pid" 2>/dev/null || true
+    for _ in $(seq 1 30); do
+        kill -0 "$pid" 2>/dev/null || break
+        sleep 0.1
+    done
+    rm -f "$PID_FILE"
+    write_state false
+    if [ -n "$file" ] && [ -f "$file" ]; then
+        printf '%s' "$file" | wl-copy 2>/dev/null || true
+        notify-send -a "Shutter" "Recording Saved" "$(basename "$file") (path copied)"
+    else
+        notify-send -a "Shutter" "Recording Stopped" "Saved to $VID_DIR"
+    fi
+}
+
+active_window_geom() {
+    hyprctl activewindow -j | python3 -c '
+import json, sys
+w = json.load(sys.stdin)
+at, sz = w.get("at", []), w.get("size", [])
+if len(at) == 2 and len(sz) == 2 and sz[0] > 0 and sz[1] > 0:
+    print(f"{at[0]},{at[1]} {sz[0]}x{sz[1]}")
+'
+}
+
+cmd="${1:-region}"
+shift || true
+
+ANNOTATE=0
+AUDIO="none"
+for arg in "$@"; do
+    case "$arg" in
+        --annotate) ANNOTATE=1 ;;
+        --audio=system) AUDIO="system" ;;
+        --audio=mic) AUDIO="mic" ;;
+        --audio=none) AUDIO="none" ;;
+    esac
+done
+
+stamp="$(date +'%Y-%m-%d_%H-%M-%S')"
+
+case "$cmd" in
+    status)
+        if is_recording && [ -f "$STATE_FILE" ]; then
+            cat "$STATE_FILE"
+        else
+            rm -f "$PID_FILE"
+            write_state false
+            cat "$STATE_FILE"
+        fi
+        ;;
+
+    stop)
+        stop_recording
+        ;;
+
+    region|shot-region)
+        sleep 0.18
+        geom="$(slurp -b '#0F141299' -c '#EFA27AFF' -s '#EFA27A1A' -w 2 2>/dev/null || true)"
+        [ -n "$geom" ] || exit 0
+        out="$SHOT_DIR/shutter_${stamp}.png"
+        grim -g "$geom" "$out"
+        wl-copy < "$out"
+        if [ "$ANNOTATE" = "1" ]; then
+            swappy -f "$out" -o "$out" &
+        else
+            notify-send -a "Shutter" "Screenshot Captured" "$(basename "$out") copied to clipboard"
+        fi
+        ;;
+
+    screen|full|shot-screen)
+        sleep 0.22
+        out="$SHOT_DIR/shutter_${stamp}.png"
+        grim "$out"
+        wl-copy < "$out"
+        if [ "$ANNOTATE" = "1" ]; then
+            swappy -f "$out" -o "$out" &
+        else
+            notify-send -a "Shutter" "Fullscreen Captured" "$(basename "$out") copied to clipboard"
+        fi
+        ;;
+
+    window|shot-window)
+        sleep 0.18
+        geom="$(active_window_geom)"
+        [ -n "$geom" ] || { notify-send -a "Shutter" "No Active Window" "Focus a window first."; exit 0; }
+        out="$SHOT_DIR/shutter_${stamp}.png"
+        grim -g "$geom" "$out"
+        wl-copy < "$out"
+        if [ "$ANNOTATE" = "1" ]; then
+            swappy -f "$out" -o "$out" &
+        else
+            notify-send -a "Shutter" "Window Captured" "$(basename "$out") copied to clipboard"
+        fi
+        ;;
+
+    rec-screen|rec-region)
+        if is_recording; then
+            stop_recording
+            exit 0
+        fi
+        if ! command -v wf-recorder >/dev/null 2>&1; then
+            notify-send -a "Shutter" "wf-recorder Missing" "Install wf-recorder from RPM Fusion Free."
+            exit 1
+        fi
+        geom=""
+        mode="screen"
+        if [ "$cmd" = "rec-region" ]; then
+            mode="region"
+            sleep 0.15
+            geom="$(slurp -b '#0F141299' -c '#D47A6AFF' -s '#D47A6A1A' -w 2 2>/dev/null || true)"
+            [ -n "$geom" ] || exit 0
+        else
+            sleep 0.22
+        fi
+
+        out="$VID_DIR/shutter_${stamp}.mp4"
+        rec_args=(-f "$out" -c libx264 -p preset=ultrafast -p crf=23)
+        [ -n "$geom" ] && rec_args+=(-g "$geom")
+
+        if [ "$AUDIO" = "system" ]; then
+            sink="$(pactl get-default-sink 2>/dev/null || true)"
+            [ -n "$sink" ] && rec_args+=("--audio=${sink}.monitor")
+        elif [ "$AUDIO" = "mic" ]; then
+            src="$(pactl get-default-source 2>/dev/null || true)"
+            [ -n "$src" ] && rec_args+=("--audio=${src}")
+        fi
+
+        now_epoch="$(date +%s)"
+        write_state true "$mode" "$out" "$AUDIO" "$now_epoch"
+        nohup wf-recorder "${rec_args[@]}" >/dev/null 2>&1 &
+        echo $! > "$PID_FILE"
+        notify-send -a "Shutter" "Recording Started" "Click the red REC pill in the top bar or press Super+Shift+R to stop."
+        ;;
+
+    *)
+        echo "Usage: paradox-shutter {shot-region|shot-screen|shot-window|rec-region|rec-screen|stop|status} [--annotate] [--audio=none|system|mic]" >&2
+        exit 1
+        ;;
+esac

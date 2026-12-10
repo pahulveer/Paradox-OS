@@ -47,6 +47,9 @@ PARADOX_THEME="${PARADOX_THEME:-dark}"
 ln -sfn "$REPO/bin/paradox-winctl" "$HOME/.local/bin/paradox-winctl"
 ln -sfn "$REPO/bin/paradox-ws" "$HOME/.local/bin/paradox-ws"
 ln -sfn "$REPO/bin/paradox-appctl" "$HOME/.local/bin/paradox-appctl"
+ln -sfn "$REPO/bin/paradox-shutter" "$HOME/.local/bin/paradox-shutter"
+ln -sfn "$REPO/bin/paradox-shutter" "$HOME/.local/bin/shutter"
+ln -sfn "$REPO/bin/paradox-shutter" "$HOME/.local/bin/paradox-shot"
 
 # Keep repo immutable: qt6ct/qt5ct point to ~/.config/paradox/qt-active.conf managed by paradox-theme-sync
 

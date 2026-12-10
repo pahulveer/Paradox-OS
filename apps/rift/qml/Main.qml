@@ -620,6 +620,48 @@ ApplicationWindow {
 
                     Item { Layout.fillHeight: true }
 
+
+                    // Trash Vault Entry
+                    Rectangle {
+                        Layout.fillWidth: true; Layout.preferredHeight: 32; radius: 8
+                        color: fileEngine.inTrash ? surface : (trMa.containsMouse ? elevated : "transparent")
+
+                        Rectangle {
+                            visible: fileEngine.inTrash
+                            width: 2.5; height: 14; radius: 1.25; color: danger
+                            anchors.left: parent.left; anchors.leftMargin: 3
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+
+                        RowLayout {
+                            anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 8; spacing: 9
+                            RiftIcon { name: "trash"; size: 15; color: fileEngine.inTrash ? danger : muted }
+                            Text {
+                                Layout.fillWidth: true
+                                text: "Trash Vault"
+                                font.family: "Manrope"; font.pixelSize: 12; font.bold: fileEngine.inTrash
+                                color: fileEngine.inTrash ? fg : muted
+                            }
+                            Rectangle {
+                                visible: fileEngine.trashCount > 0
+                                height: 18; width: Math.max(20, trCnt.implicitWidth + 10); radius: 9
+                                color: fileEngine.inTrash ? danger : elevated
+                                Text {
+                                    id: trCnt; anchors.centerIn: parent
+                                    text: fileEngine.trashCount
+                                    font.family: "JetBrains Mono"; font.pixelSize: 10; font.bold: true
+                                    color: fileEngine.inTrash ? accentFg : fg
+                                }
+                            }
+                        }
+
+                        MouseArea {
+                            id: trMa; anchors.fill: parent; hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: fileEngine.openTrash()
+                        }
+                    }
+
                     // Password-Protected Hidden Files Lock Button
                     Rectangle {
                         Layout.fillWidth: true; Layout.preferredHeight: 34; radius: 8
@@ -698,7 +740,7 @@ ApplicationWindow {
                     id: fileList
                     anchors.fill: parent
                     anchors.leftMargin: 10; anchors.rightMargin: 10; anchors.topMargin: 8; anchors.bottomMargin: 8
-                    visible: !gridMode
+                    visible: !gridMode && !fileEngine.inTrash
                     clip: true
                     spacing: 2
                     boundsBehavior: Flickable.StopAtBounds
@@ -803,7 +845,7 @@ ApplicationWindow {
                     id: fileGrid
                     anchors.fill: parent
                     anchors.margins: 10
-                    visible: gridMode
+                    visible: gridMode && !fileEngine.inTrash
                     clip: true
                     cellWidth: 126
                     cellHeight: 116
@@ -896,9 +938,84 @@ ApplicationWindow {
                     }
                 }
 
+                
+                // TRASH VAULT VIEW
+                ColumnLayout {
+                    anchors.fill: parent
+                    visible: fileEngine.inTrash
+                    spacing: 0
+
+                    Rectangle {
+                        Layout.fillWidth: true; Layout.preferredHeight: 44; color: surface
+                        RowLayout {
+                            anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 14; spacing: 10
+                            RiftIcon { name: "trash"; size: 16; color: danger }
+                            Text {
+                                text: "TRASH VAULT  ·  " + fileEngine.trashCount + " items"
+                                font.family: "JetBrains Mono"; font.pixelSize: 11; font.bold: true; color: fg
+                            }
+                            Item { Layout.fillWidth: true }
+                            Rectangle {
+                                height: 26; width: 92; radius: 7; color: bg; border.width: 1; border.color: border
+                                Text { anchors.centerIn: parent; text: "Back to Files"; font.family: "Manrope"; font.pixelSize: 11; color: fg }
+                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: fileEngine.closeTrash() }
+                            }
+                            Rectangle {
+                                visible: fileEngine.trashCount > 0
+                                height: 26; width: 96; radius: 7; color: danger
+                                Text { anchors.centerIn: parent; text: "Empty Trash"; font.family: "Manrope"; font.pixelSize: 11; font.bold: true; color: accentFg }
+                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: fileEngine.emptyTrash() }
+                            }
+                        }
+                        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: border }
+                    }
+
+                    ListView {
+                        Layout.fillWidth: true; Layout.fillHeight: true; clip: true
+                        model: fileEngine.trashItems
+                        delegate: Rectangle {
+                            required property var modelData
+                            width: parent ? parent.width : 500
+                            height: 48
+                            color: tiMa.containsMouse ? rail : "transparent"
+                            MouseArea { id: tiMa; anchors.fill: parent; hoverEnabled: true }
+                            RowLayout {
+                                anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 14; spacing: 10
+                                RiftIcon { name: modelData.iconType; size: 17; color: iconTone(modelData.iconType) }
+                                ColumnLayout {
+                                    Layout.fillWidth: true; spacing: 1
+                                    Text { text: modelData.name; textFormat: Text.PlainText; elide: Text.ElideRight; font.family: "Manrope"; font.pixelSize: 12; font.bold: true; color: fg }
+                                    Text { Layout.fillWidth: true; text: modelData.origPath; textFormat: Text.PlainText; elide: Text.ElideMiddle; font.family: "JetBrains Mono"; font.pixelSize: 10; color: muted }
+                                }
+                                Text { text: modelData.sizeText; font.family: "JetBrains Mono"; font.pixelSize: 11; color: muted }
+                                Text { text: modelData.deletedAt; font.family: "JetBrains Mono"; font.pixelSize: 10; color: muted }
+                                Rectangle {
+                                    height: 24; width: 64; radius: 6; color: surface; border.width: 1; border.color: moss
+                                    Text { anchors.centerIn: parent; text: "Restore"; font.family: "Manrope"; font.pixelSize: 11; font.bold: true; color: moss }
+                                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: fileEngine.restoreTrashItem(modelData.trashName) }
+                                }
+                                Rectangle {
+                                    height: 24; width: 58; radius: 6; color: surface; border.width: 1; border.color: danger
+                                    Text { anchors.centerIn: parent; text: "Delete"; font.family: "Manrope"; font.pixelSize: 11; font.bold: true; color: danger }
+                                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: fileEngine.deleteTrashItem(modelData.trashName) }
+                                }
+                            }
+                        }
+                    }
+
+                    Text {
+                        Layout.alignment: Qt.AlignCenter
+                        Layout.fillHeight: true
+                        verticalAlignment: Text.AlignVCenter
+                        visible: fileEngine.trashCount === 0
+                        text: "Trash Vault is empty"
+                        font.family: "Manrope"; font.pixelSize: 13; color: muted
+                    }
+                }
+
                 Text {
                     anchors.centerIn: parent
-                    visible: fileEngine.itemCount === 0
+                    visible: !fileEngine.inTrash && fileEngine.itemCount === 0
                     text: fileEngine.filterText.length > 0 ? "No matches for \"" + fileEngine.filterText + "\"" : "Empty folder"
                     textFormat: Text.PlainText
                     font.family: "Manrope"; font.pixelSize: 13; color: muted
@@ -1025,6 +1142,23 @@ ApplicationWindow {
                             }
                         }
 
+                        
+                        Rectangle {
+                            visible: Boolean(inspected.isArchive)
+                            Layout.fillWidth: true; Layout.preferredHeight: 30; radius: 8
+                            color: surface; border.width: 1; border.color: moss
+                            Text {
+                                anchors.centerIn: parent
+                                text: fileEngine.archiveBusy ? "Extracting..." : "Extract Archive"
+                                font.family: "Manrope"; font.pixelSize: 12; font.bold: true; color: moss
+                            }
+                            MouseArea {
+                                anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                                enabled: !fileEngine.archiveBusy
+                                onClicked: fileEngine.extractArchive(inspected.path, true)
+                            }
+                        }
+
                         RowLayout {
                             Layout.fillWidth: true; spacing: 6
                             Repeater {
@@ -1101,6 +1235,10 @@ ApplicationWindow {
                     { label: "Copy", act: function() { fileEngine.copyFile(ctxPath, false) } },
                     { label: "Cut", act: function() { fileEngine.copyFile(ctxPath, true) } },
                     { label: "Rename  (F2)", act: function() { openPrompt("rename", inspected.name || "") } },
+                    { label: "Compress (.zip)", act: function() { fileEngine.compressPath(ctxPath, "zip") } },
+                    { label: "Compress (.tar.gz)", act: function() { fileEngine.compressPath(ctxPath, "tar.gz") } },
+                    { label: fileEngine.isArchivePath(ctxPath) ? "Extract to Folder" : "Compress (.zip)", act: function() { if (fileEngine.isArchivePath(ctxPath)) fileEngine.extractArchive(ctxPath, true); else fileEngine.compressPath(ctxPath, "zip") } },
+                    { label: fileEngine.isArchivePath(ctxPath) ? "Extract Here" : "Compress (.tar.gz)", act: function() { if (fileEngine.isArchivePath(ctxPath)) fileEngine.extractArchive(ctxPath, false); else fileEngine.compressPath(ctxPath, "tar.gz") } },
                     { label: "Copy Path", act: function() { fileEngine.copyTextToClipboard(ctxPath) } },
                     { label: "Move to Trash", danger: true, act: function() { fileEngine.trashPath(ctxPath) } }
                 ] : [

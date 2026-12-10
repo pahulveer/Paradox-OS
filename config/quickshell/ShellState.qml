@@ -79,6 +79,65 @@ Singleton {
         return (m < 10 ? "0" + m : "" + m) + ":" + (s < 10 ? "0" + s : "" + s);
     }
 
+    // --- Shutter Screenshot & Recording State ---
+    readonly property string shutterBin: Quickshell.env("HOME") + "/.local/bin/paradox-shutter"
+    property bool isRecording: false
+    property int recordingStartedAt: 0
+    property string recordingElapsed: "00:00"
+    property string recordingMode: ""
+
+    function stopRecording(): void {
+        Quickshell.execDetached([shutterBin, "stop"]);
+    }
+
+    function updateRecordingElapsed(): void {
+        if (!isRecording || recordingStartedAt <= 0) {
+            recordingElapsed = "00:00";
+            return;
+        }
+        const secs = Math.max(0, Math.floor(Date.now() / 1000) - recordingStartedAt);
+        const m = Math.floor(secs / 60);
+        const s = secs % 60;
+        recordingElapsed = (m < 10 ? "0" + m : "" + m) + ":" + (s < 10 ? "0" + s : "" + s);
+    }
+
+    Timer {
+        id: recElapsedTimer
+        interval: 1000
+        repeat: true
+        running: root.isRecording
+        triggeredOnStart: true
+        onTriggered: root.updateRecordingElapsed()
+    }
+
+    FileView {
+        id: shutterStateFile
+        path: (Quickshell.env("HOME") || "/home/creberus") + "/.config/paradox/shutter-state.json"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: {
+            try {
+                const d = JSON.parse(text());
+                root.isRecording = !!d.recording;
+                root.recordingMode = d.mode || "";
+                root.recordingStartedAt = d.startedAt ? parseInt(d.startedAt, 10) : 0;
+                root.updateRecordingElapsed();
+            } catch (e) {
+                root.isRecording = false;
+                root.recordingStartedAt = 0;
+                root.recordingMode = "";
+                root.recordingElapsed = "00:00";
+            }
+        }
+        onLoadFailed: {
+            root.isRecording = false;
+            root.recordingStartedAt = 0;
+            root.recordingMode = "";
+            root.recordingElapsed = "00:00";
+        }
+    }
+
     // --- Hyprland Workspaces & Windows Cache ---
     readonly property string wsBin: Quickshell.env("HOME") + "/.local/bin/paradox-ws"
     property var workspaceNames: ({ 1: "Focus", 2: "Build", 3: "Explore", 4: "System" })

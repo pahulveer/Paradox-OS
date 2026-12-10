@@ -20,6 +20,7 @@ struct FileEntry {
     bool isDir = false;
     bool isHidden = false;
     bool isImage = false;
+    bool isArchive = false;
 };
 
 class FileModel : public QAbstractListModel {
@@ -35,7 +36,8 @@ public:
         ModifiedRole,
         IsDirRole,
         IsHiddenRole,
-        IsImageRole
+        IsImageRole,
+        IsArchiveRole
     };
 
     explicit FileModel(QObject* parent = nullptr);
@@ -60,6 +62,7 @@ class FileEngine : public QObject {
     Q_PROPERTY(QString filterText READ filterText WRITE setFilterText NOTIFY filterTextChanged)
     Q_PROPERTY(bool showHidden READ showHidden NOTIFY showHiddenChanged)
     Q_PROPERTY(bool authBusy READ authBusy NOTIFY authBusyChanged)
+    Q_PROPERTY(bool archiveBusy READ archiveBusy NOTIFY archiveBusyChanged)
     Q_PROPERTY(bool isLight READ isLight NOTIFY themeChanged)
     Q_PROPERTY(bool canGoBack READ canGoBack NOTIFY historyChanged)
     Q_PROPERTY(bool canGoForward READ canGoForward NOTIFY historyChanged)
@@ -71,6 +74,9 @@ class FileEngine : public QObject {
     Q_PROPERTY(QVariantList breadcrumbs READ breadcrumbs NOTIFY currentPathChanged)
     Q_PROPERTY(QVariantList places READ places CONSTANT)
     Q_PROPERTY(QVariantList drives READ drives NOTIFY drivesChanged)
+    Q_PROPERTY(bool inTrash READ inTrash NOTIFY trashChanged)
+    Q_PROPERTY(int trashCount READ trashCount NOTIFY trashChanged)
+    Q_PROPERTY(QVariantList trashItems READ trashItems NOTIFY trashChanged)
 
 public:
     explicit FileEngine(QObject* parent = nullptr);
@@ -80,6 +86,7 @@ public:
     QString filterText() const { return m_filterText; }
     bool showHidden() const { return m_showHidden; }
     bool authBusy() const { return m_authBusy; }
+    bool archiveBusy() const { return m_archiveBusy; }
     bool isLight() const { return m_isLight; }
     bool canGoBack() const { return !m_backStack.isEmpty(); }
     bool canGoForward() const { return !m_forwardStack.isEmpty(); }
@@ -91,6 +98,9 @@ public:
     QVariantList breadcrumbs() const;
     QVariantList places() const;
     QVariantList drives() const;
+    bool inTrash() const { return m_inTrash; }
+    int trashCount() const { return m_trashItems.size(); }
+    QVariantList trashItems() const { return m_trashItems; }
 
     void setFilterText(const QString& text);
     void setSelectedPath(const QString& path);
@@ -104,6 +114,17 @@ public:
     Q_INVOKABLE void goBack();
     Q_INVOKABLE void goForward();
     Q_INVOKABLE void refresh();
+
+    Q_INVOKABLE void openTrash();
+    Q_INVOKABLE void closeTrash();
+    Q_INVOKABLE void refreshTrash();
+    Q_INVOKABLE bool restoreTrashItem(const QString& trashName);
+    Q_INVOKABLE bool deleteTrashItem(const QString& trashName);
+    Q_INVOKABLE void emptyTrash();
+
+    Q_INVOKABLE bool isArchivePath(const QString& path) const;
+    Q_INVOKABLE void extractArchive(const QString& archivePath, bool toSubfolder);
+    Q_INVOKABLE void compressPath(const QString& targetPath, const QString& format);
 
     Q_INVOKABLE void openPath(const QString& path);
     Q_INVOKABLE void openInTerminal(const QString& dirPath = QString());
@@ -129,6 +150,7 @@ signals:
     void filterTextChanged();
     void showHiddenChanged();
     void authBusyChanged();
+    void archiveBusyChanged();
     void unlockResult(bool success, const QString& message);
     void themeChanged();
     void historyChanged();
@@ -137,6 +159,7 @@ signals:
     void selectedPathChanged();
     void statusTextChanged();
     void drivesChanged();
+    void trashChanged();
 
 private:
     void loadDirectory();
@@ -145,7 +168,10 @@ private:
     void setStatus(const QString& msg);
     static QString formatSize(qint64 bytes);
     static bool isImageExt(const QString& ext);
+    static bool isArchiveFileName(const QString& name);
     static QString classifyIcon(bool isDir, const QString& ext);
+    static QString trashFilesDir();
+    static QString trashInfoDir();
 
     FileModel m_model;
     std::vector<FileEntry> m_allEntries;
@@ -159,8 +185,11 @@ private:
     QStringList m_backStack;
     QStringList m_forwardStack;
     QStringList m_clipPaths;
+    QVariantList m_trashItems;
     bool m_clipCut = false;
     bool m_showHidden = false;
     bool m_authBusy = false;
+    bool m_archiveBusy = false;
+    bool m_inTrash = false;
     bool m_isLight = false;
 };

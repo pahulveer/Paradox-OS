@@ -266,6 +266,66 @@ Item {
                 }
             }
 
+            // Live Recording Pill (left of sysPill)
+            Rectangle {
+                id: recPill
+                visible: ShellState.isRecording
+                anchors.right: sysPill.left
+                anchors.rightMargin: 8
+                anchors.verticalCenter: parent.verticalCenter
+                height: 30
+                width: recRow.implicitWidth + 18
+                radius: 15
+                color: "#33D47A6A"
+                border.width: 1
+                border.color: "#D47A6A"
+
+                RowLayout {
+                    id: recRow
+                    anchors.centerIn: parent
+                    spacing: 7
+
+                    Rectangle {
+                        width: 7
+                        height: 7
+                        radius: 3.5
+                        color: "#D47A6A"
+                        SequentialAnimation on opacity {
+                            running: ShellState.isRecording
+                            loops: Animation.Infinite
+                            NumberAnimation { from: 1.0; to: 0.25; duration: 750; easing.type: Easing.InOutSine }
+                            NumberAnimation { from: 0.25; to: 1.0; duration: 750; easing.type: Easing.InOutSine }
+                        }
+                    }
+
+                    Text {
+                        text: "REC  " + ShellState.recordingElapsed
+                        textFormat: Text.PlainText
+                        color: Theme.textBone
+                        font.family: Theme.fontMono
+                        font.pixelSize: 11
+                        font.weight: Font.Medium
+                        renderType: Text.NativeRendering
+                    }
+
+                    Text {
+                        text: "â–  Stop"
+                        textFormat: Text.PlainText
+                        color: "#D47A6A"
+                        font.family: Theme.fontUI
+                        font.pixelSize: 11
+                        font.weight: Font.DemiBold
+                        renderType: Text.NativeRendering
+                    }
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: ShellState.stopRecording()
+                }
+            }
+
             // Right: Separated target regions (System Controls | Notifications | Side Crown | Session)
             Rectangle {
                 id: sysPill

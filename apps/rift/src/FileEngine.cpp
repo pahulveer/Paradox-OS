@@ -40,6 +40,7 @@ QVariant FileModel::data(const QModelIndex& index, int role) const {
         case IsDirRole:     return e.isDir;
         case IsHiddenRole:  return e.isHidden;
         case IsImageRole:   return e.isImage;
+        case IsArchiveRole: return e.isArchive;
         default:            return {};
     }
 }
@@ -56,6 +57,7 @@ QHash<int, QByteArray> FileModel::roleNames() const {
         { IsDirRole, "isDir" },
         { IsHiddenRole, "isHidden" },
         { IsImageRole, "isImage" },
+        { IsArchiveRole, "isArchive" },
     };
 }
 
@@ -84,7 +86,18 @@ bool FileModel::isDirAt(int row) const {
     return (row >= 0 && row < static_cast<int>(m_entries.size())) ? m_entries[static_cast<size_t>(row)].isDir : false;
 }
 
+QString FileEngine::trashFilesDir() {
+    return QDir::homePath() + "/.local/share/Trash/files";
+}
+
+QString FileEngine::trashInfoDir() {
+    return QDir::homePath() + "/.local/share/Trash/info";
+}
+
 FileEngine::FileEngine(QObject* parent) : QObject(parent) {
+    QDir().mkpath(trashFilesDir());
+    QDir().mkpath(trashInfoDir());
+
     connect(&m_dirWatcher, &QFileSystemWatcher::directoryChanged, this, [this]() {
         loadDirectory();
     });
@@ -104,6 +117,7 @@ FileEngine::FileEngine(QObject* parent) : QObject(parent) {
     connect(&m_themeWatcher, &QFileSystemWatcher::directoryChanged, this, recheckTheme);
 
     syncTheme();
+    refreshTrash();
 }
 
 void FileEngine::syncTheme() {
@@ -135,6 +149,18 @@ bool FileEngine::isImageExt(const QString& ext) {
     return imgs.contains(ext.toLower());
 }
 
+bool FileEngine::isArchiveFileName(const QString& name) {
+    const QString n = name.toLower();
+    static const QStringList exts = {
+        ".zip", ".tar", ".tar.gz", ".tgz", ".tar.xz", ".txz",
+        ".tar.zst", ".tzst", ".tar.bz2", ".tbz2", ".7z", ".rar"
+    };
+    for (const QString& e : exts) {
+        if (n.endsWith(e)) return true;
+    }
+    return false;
+}
+
 QString FileEngine::classifyIcon(bool isDir, const QString& ext) {
     if (isDir) return "folder";
     const QString e = ext.toLower();
@@ -144,7 +170,7 @@ QString FileEngine::classifyIcon(bool isDir, const QString& ext) {
     static const QSet<QString> code = { "cpp", "cc", "c", "h", "hpp", "qml", "js", "ts", "tsx", "jsx", "py", "lua", "rs", "go", "html", "css", "java" };
     static const QSet<QString> shs  = { "sh", "bash", "zsh", "fish" };
     static const QSet<QString> cfgs = { "json", "toml", "yaml", "yml", "ini", "conf", "cfg", "xml", "desktop" };
-    static const QSet<QString> arcs = { "zip", "tar", "gz", "xz", "zst", "bz2", "7z", "rar", "rpm", "iso" };
+    static const QSet<QString> arcs = { "zip", "tar", "gz", "tgz", "xz", "txz", "zst", "bz2", "7z", "rar", "rpm", "iso" };
     static const QSet<QString> docs = { "md", "txt", "log", "csv", "rst" };
     if (vids.contains(e)) return "video";
     if (auds.contains(e)) return "audio";
@@ -224,6 +250,10 @@ void FileEngine::lockHidden() {
 }
 
 bool FileEngine::navigate(const QString& path, bool recordHistory) {
+    if (m_inTrash) {
+        m_inTrash = false;
+        emit trashChanged();
+    }
     QString clean = path.trimmed();
     if (clean == "~") clean = QDir::homePath();
     else if (clean.startsWith("~/")) clean = QDir::homePath() + clean.mid(1);
@@ -274,11 +304,13 @@ void FileEngine::navigateAndSelect(const QString& filePath) {
 }
 
 void FileEngine::goUp() {
+    if (m_inTrash) { closeTrash(); return; }
     QDir d(m_currentPath);
     if (d.cdUp()) navigate(d.absolutePath());
 }
 
 void FileEngine::goBack() {
+    if (m_inTrash) { closeTrash(); return; }
     if (m_backStack.isEmpty()) return;
     m_forwardStack.push_back(m_currentPath);
     QString prev = m_backStack.takeLast();
@@ -296,7 +328,227 @@ void FileEngine::goForward() {
 
 void FileEngine::refresh() {
     loadDirectory();
+    refreshTrash();
     emit drivesChanged();
+}
+
+void FileEngine::openTrash() {
+    m_inTrash = true;
+    refreshTrash();
+    emit trashChanged();
+}
+
+void FileEngine::closeTrash() {
+    if (!m_inTrash) return;
+    m_inTrash = false;
+    emit trashChanged();
+    loadDirectory();
+}
+
+void FileEngine::refreshTrash() {
+    QDir filesDir(trashFilesDir());
+    const QFileInfoList list = filesDir.entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System, QDir::Time);
+    QVariantList out;
+    for (const QFileInfo& fi : list) {
+        const QString trashName = fi.fileName();
+        QString origPath = QDir::homePath() + "/" + trashName;
+        QString delDate = fi.lastModified().toString("dd MMM  HH:mm");
+
+        QFile infoFile(trashInfoDir() + "/" + trashName + ".trashinfo");
+        if (infoFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
+            while (!infoFile.atEnd()) {
+                const QString line = QString::fromUtf8(infoFile.readLine()).trimmed();
+                if (line.startsWith("Path=")) {
+                    QString decoded = QUrl::fromPercentEncoding(line.mid(5).toUtf8());
+                    if (!decoded.startsWith('/'))
+                        decoded = QDir::homePath() + "/.local/share/Trash/" + decoded;
+                    origPath = decoded;
+                } else if (line.startsWith("DeletionDate=")) {
+                    QDateTime dt = QDateTime::fromString(line.mid(13), Qt::ISODate);
+                    if (dt.isValid()) delDate = dt.toString("dd MMM  HH:mm");
+                }
+            }
+        }
+
+        out.append(QVariantMap{
+            { "trashName", trashName },
+            { "name", QFileInfo(origPath).fileName() },
+            { "origPath", origPath },
+            { "deletedAt", delDate },
+            { "isDir", fi.isDir() },
+            { "iconType", classifyIcon(fi.isDir(), fi.suffix()) },
+            { "sizeText", fi.isDir() ? "FOLDER" : formatSize(fi.size()) }
+        });
+    }
+    m_trashItems = out;
+    emit trashChanged();
+}
+
+bool FileEngine::restoreTrashItem(const QString& trashName) {
+    const QString src = trashFilesDir() + "/" + trashName;
+    const QString infoPath = trashInfoDir() + "/" + trashName + ".trashinfo";
+    if (!QFileInfo::exists(src)) return false;
+
+    QString dest = QDir::homePath() + "/" + trashName;
+    QFile infoFile(infoPath);
+    if (infoFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        while (!infoFile.atEnd()) {
+            const QString line = QString::fromUtf8(infoFile.readLine()).trimmed();
+            if (line.startsWith("Path=")) {
+                dest = QUrl::fromPercentEncoding(line.mid(5).toUtf8());
+                break;
+            }
+        }
+        infoFile.close();
+    }
+
+    QFileInfo destFi(dest);
+    QDir().mkpath(destFi.absolutePath());
+
+    fs::path target(dest.toStdString());
+    int n = 1;
+    while (fs::exists(target)) {
+        target = target.parent_path() / (target.stem().string() + " (restored " + std::to_string(n++) + ")" + target.extension().string());
+    }
+
+    std::error_code ec;
+    fs::rename(fs::path(src.toStdString()), target, ec);
+    if (ec) {
+        ec.clear();
+        fs::copy(fs::path(src.toStdString()), target, fs::copy_options::recursive, ec);
+        if (!ec) fs::remove_all(fs::path(src.toStdString()), ec);
+    }
+    if (!ec) {
+        QFile::remove(infoPath);
+        refreshTrash();
+        loadDirectory();
+        setStatus("Restored: " + QString::fromStdString(target.filename().string()));
+        return true;
+    }
+    setStatus("Failed to restore item");
+    return false;
+}
+
+bool FileEngine::deleteTrashItem(const QString& trashName) {
+    const QString src = trashFilesDir() + "/" + trashName;
+    const QString infoPath = trashInfoDir() + "/" + trashName + ".trashinfo";
+    std::error_code ec;
+    fs::remove_all(fs::path(src.toStdString()), ec);
+    QFile::remove(infoPath);
+    refreshTrash();
+    setStatus(ec ? "Delete failed" : ("Deleted permanently: " + trashName));
+    return !ec;
+}
+
+void FileEngine::emptyTrash() {
+    std::error_code ec;
+    for (const auto& dir : { trashFilesDir(), trashInfoDir() }) {
+        fs::path p(dir.toStdString());
+        if (!fs::exists(p)) continue;
+        for (const auto& entry : fs::directory_iterator(p, ec)) {
+            fs::remove_all(entry.path(), ec);
+        }
+    }
+    refreshTrash();
+    setStatus("Trash emptied");
+}
+
+bool FileEngine::isArchivePath(const QString& path) const {
+    return isArchiveFileName(QFileInfo(path).fileName());
+}
+
+void FileEngine::extractArchive(const QString& archivePath, bool toSubfolder) {
+    if (m_archiveBusy || archivePath.isEmpty()) return;
+    QFileInfo fi(archivePath);
+    if (!fi.exists() || fi.isDir()) return;
+
+    QString destDir = fi.absolutePath();
+    if (toSubfolder) {
+        QString base = fi.fileName();
+        for (const QString& suf : { ".tar.gz", ".tar.xz", ".tar.zst", ".tar.bz2", ".tgz", ".txz", ".zip", ".7z", ".rar", ".tar" }) {
+            if (base.toLower().endsWith(suf)) {
+                base.chop(suf.size());
+                break;
+            }
+        }
+        destDir = fi.absolutePath() + "/" + (base.isEmpty() ? "extracted" : base);
+        QDir().mkpath(destDir);
+    }
+
+    const QString lower = fi.fileName().toLower();
+    QString prog;
+    QStringList args;
+    if (lower.endsWith(".zip")) {
+        prog = "unzip";
+        args = { "-o", archivePath, "-d", destDir };
+    } else if (lower.endsWith(".7z") || lower.endsWith(".rar")) {
+        prog = QStandardPaths::findExecutable("7z").isEmpty() ? "7za" : "7z";
+        args = { "x", "-y", "-o" + destDir, archivePath };
+    } else {
+        prog = "tar";
+        args = { "-xf", archivePath, "-C", destDir };
+    }
+
+    m_archiveBusy = true;
+    emit archiveBusyChanged();
+    setStatus("Extracting " + fi.fileName() + "...");
+
+    auto* proc = new QProcess(this);
+    connect(proc, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished),
+            this, [this, proc, fname = fi.fileName(), destDir, toSubfolder](int code, QProcess::ExitStatus st) {
+        m_archiveBusy = false;
+        emit archiveBusyChanged();
+        const bool ok = (st == QProcess::NormalExit && code == 0);
+        proc->deleteLater();
+        loadDirectory();
+        if (ok && toSubfolder) setSelectedPath(destDir);
+        setStatus(ok ? ("Extracted: " + fname) : ("Extraction failed: " + fname));
+    });
+    proc->start(prog, args);
+}
+
+void FileEngine::compressPath(const QString& targetPath, const QString& format) {
+    if (m_archiveBusy || targetPath.isEmpty()) return;
+    QFileInfo fi(targetPath);
+    if (!fi.exists()) return;
+
+    const QString parentDir = fi.absolutePath();
+    const QString itemName = fi.fileName();
+    const QString ext = (format == "tar.gz") ? ".tar.gz" : ".zip";
+
+    QString outPath = parentDir + "/" + itemName + ext;
+    int n = 1;
+    while (QFileInfo::exists(outPath)) {
+        outPath = parentDir + "/" + itemName + " (" + QString::number(n++) + ")" + ext;
+    }
+
+    QString prog;
+    QStringList args;
+    if (format == "tar.gz") {
+        prog = "tar";
+        args = { "-czf", outPath, "-C", parentDir, itemName };
+    } else {
+        prog = "zip";
+        args = { "-r", outPath, itemName };
+    }
+
+    m_archiveBusy = true;
+    emit archiveBusyChanged();
+    setStatus("Compressing " + itemName + "...");
+
+    auto* proc = new QProcess(this);
+    proc->setWorkingDirectory(parentDir);
+    connect(proc, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished),
+            this, [this, proc, outPath](int code, QProcess::ExitStatus st) {
+        m_archiveBusy = false;
+        emit archiveBusyChanged();
+        const bool ok = (st == QProcess::NormalExit && code == 0);
+        proc->deleteLater();
+        loadDirectory();
+        if (ok) setSelectedPath(outPath);
+        setStatus(ok ? ("Created: " + QFileInfo(outPath).fileName()) : "Compression failed");
+    });
+    proc->start(prog, args);
 }
 
 void FileEngine::loadDirectory() {
@@ -321,6 +573,7 @@ void FileEngine::loadDirectory() {
         e.ext = e.isDir ? "FOLDER" : (suf.isEmpty() ? "FILE" : suf.toUpper());
         e.iconType = classifyIcon(e.isDir, suf);
         e.isImage = !e.isDir && isImageExt(suf);
+        e.isArchive = !e.isDir && isArchiveFileName(e.name);
         out.push_back(std::move(e));
     }
 
@@ -563,6 +816,7 @@ bool FileEngine::trashPath(const QString& path) {
     if (QFile::moveToTrash(path)) {
         if (m_selectedPath == path) setSelectedPath("");
         loadDirectory();
+        refreshTrash();
         setStatus("Moved to Trash: " + name);
         return true;
     }
@@ -582,6 +836,7 @@ QVariantMap FileEngine::inspectFile(const QString& path) const {
     const QString suf = fi.suffix();
     m["ext"] = fi.isDir() ? "FOLDER" : (suf.isEmpty() ? "FILE" : suf.toUpper());
     m["iconType"] = classifyIcon(fi.isDir(), suf);
+    m["isArchive"] = !fi.isDir() && isArchiveFileName(fi.fileName());
     m["modified"] = fi.lastModified().toString("dd MMM yyyy  HH:mm");
 
     auto p = fi.permissions();

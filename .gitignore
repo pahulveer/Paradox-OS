@@ -10,3 +10,4 @@ config/firefox/chrome/active-chrome.css
 apps/paradox-files/build/
 apps/rift/build/
 apps/pulse/build/
+apps/vault/build/

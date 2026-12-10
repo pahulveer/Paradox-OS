@@ -128,5 +128,6 @@ ShellRoot {
 
     Notifications {}
     PlayHud {}
+    Shutter {}
     LockScreen {}
 }

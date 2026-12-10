@@ -409,3 +409,16 @@ hl.window_rule({
 })
 hl.bind("CTRL + SHIFT + Escape", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.local/bin/pulse"))
 hl.bind("SUPER + SHIFT + M", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.local/bin/pulse"))
+
+-- Paradox OS Wave 2 Vault & Shutter
+hl.window_rule({
+    name = "paradox-vault-window",
+    match = { class = "^(vault|Vault)$" },
+    float = true,
+    decorate = true,
+    size = { 940, 580 },
+    center = true,
+})
+hl.bind("Print", hl.dsp.exec_cmd("qs ipc call shutter toggle"))
+hl.bind("SUPER + SHIFT + S", hl.dsp.exec_cmd("qs ipc call shutter toggle"))
+hl.bind("SUPER + SHIFT + R", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.local/bin/paradox-shutter rec-screen --audio=system"))

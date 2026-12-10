@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Vault
+Comment=Paradox OS Disk & Partition Utility
+Exec=/home/creberus/.local/bin/vault
+Icon=drive-harddisk
+Terminal=false
+Type=Application
+Categories=System;Filesystem;
+StartupWMClass=vault
