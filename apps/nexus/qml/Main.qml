@@ -883,67 +883,81 @@ ApplicationWindow {
                                 Row {
                                     anchors.centerIn: parent; spacing: 12
                                     Repeater {
-                                        model: nexusEngine.monitors
-                                        delegate: PxBox {
-                                            required property var modelData
-                                            required property int index
-                                            width: 156; height: 84; radius: 9
-                                            color: bg; borderColor: accent; borderWidth: 1.5
-                                            Column {
-                                                anchors.centerIn: parent; spacing: 2
-                                                Text { anchors.horizontalCenter: parent.horizontalCenter; text: (index + 1) + "  \u00B7  " + modelData.name; font.family: "Manrope"; font.pixelSize: 13; font.bold: true; color: fg }
-                                                Text { anchors.horizontalCenter: parent.horizontalCenter; text: modelData.width + " \u00D7 " + modelData.height; font.family: "JetBrains Mono"; font.pixelSize: 10; color: accent }
-                                                Text { anchors.horizontalCenter: parent.horizontalCenter; text: modelData.refresh + "  \u00B7  " + modelData.scale + "x"; font.family: "JetBrains Mono"; font.pixelSize: 10; color: muted }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
+                            model: nexusEngine.monitors
+                            delegate: PxBox {
+                                id: monCard
+                                required property var modelData
+                                readonly property var mon: modelData
 
-                            Repeater {
-                                model: nexusEngine.monitors
-                                delegate: PxBox {
-                                    required property var modelData
-                                    Layout.fillWidth: true; implicitHeight: monCol.implicitHeight + 24; radius: 12
-                                    color: surface; borderColor: stroke; borderWidth: 1
-                                    ColumnLayout {
-                                        id: monCol; anchors.fill: parent; anchors.margins: 12; spacing: 10
-                                        RowLayout {
-                                            Layout.fillWidth: true; spacing: 6
-                                            Text { text: "SCALE"; font.family: "JetBrains Mono"; font.pixelSize: 10; color: muted; Layout.rightMargin: 6 }
-                                            Repeater {
-                                                model: ["1.00", "1.25", "1.50", "2.00"]
-                                                delegate: PxBox {
-                                                    required property string modelData
-                                                    readonly property bool curScale: monCol.parent.modelData.scale === modelData
-                                                    height: 26; width: 54; radius: 6; color: curScale ? accent : bg; borderColor: curScale ? accent : stroke; borderWidth: 1
-                                                    Text { anchors.centerIn: parent; text: modelData + "x"; font.family: "JetBrains Mono"; font.pixelSize: 10; font.bold: curScale; color: curScale ? accentFg : fg }
-                                                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: nexusEngine.applyMonitor(monCol.parent.modelData.name, monCol.parent.modelData.currentMode, modelData) }
-                                                }
-                                            }
-                                        }
-                                        Flow {
-                                            Layout.fillWidth: true; spacing: 6
-                                            Repeater {
-                                                model: modelData.modes
-                                                delegate: PxBox {
-                                                    required property string modelData
-                                                    readonly property bool curMode: monCol.parent.modelData.currentMode === modelData
-                                                    height: 26; width: mTxt.implicitWidth + 16; radius: 6; color: curMode ? elevated : bg; borderColor: curMode ? moss : stroke; borderWidth: 1
-                                                    Text { id: mTxt; anchors.centerIn: parent; text: modelData; font.family: "JetBrains Mono"; font.pixelSize: 10; font.bold: curMode; color: curMode ? moss : fg }
-                                                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: nexusEngine.applyMonitor(monCol.parent.modelData.name, modelData, monCol.parent.modelData.scale) }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-
-                            PxBox {
-                                Layout.fillWidth: true; implicitHeight: nlCol.implicitHeight + 24; radius: 12
+                                Layout.fillWidth: true; implicitHeight: monCol.implicitHeight + 24; radius: 12
                                 color: surface; borderColor: stroke; borderWidth: 1
+
                                 ColumnLayout {
-                                    id: nlCol; anchors.fill: parent; anchors.margins: 12; spacing: 12
+                                    id: monCol; anchors.fill: parent; anchors.margins: 12; spacing: 10
+
+                                    RowLayout {
+                                        Layout.fillWidth: true; spacing: 6
+                                        Text { text: "SCALE"; font.family: "JetBrains Mono"; font.pixelSize: 10; color: muted; Layout.rightMargin: 6 }
+                                        Repeater {
+                                            model: ["1.00", "1.25", "1.50", "2.00"]
+                                            delegate: PxBox {
+                                                required property string modelData
+                                                readonly property bool curScale: monCard.mon.scale === modelData
+                                                height: 26; width: 54; radius: 6; color: curScale ? accent : bg; borderColor: curScale ? accent : stroke; borderWidth: 1
+                                                Text { anchors.centerIn: parent; text: modelData + "x"; font.family: "JetBrains Mono"; font.pixelSize: 10; font.bold: curScale; color: curScale ? accentFg : fg }
+                                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: nexusEngine.applyMonitor(monCard.mon.name, monCard.mon.currentMode, modelData) }
+                                            }
+                                        }
+                                    }
+
+                                    Text { text: "RESOLUTION PRESETS"; font.family: "JetBrains Mono"; font.pixelSize: 10; color: muted }
+
+                                    Flow {
+                                        Layout.fillWidth: true; spacing: 6
+                                        Repeater {
+                                            model: monCard.mon.modes
+                                            delegate: PxBox {
+                                                required property string modelData
+                                                readonly property bool curMode: monCard.mon.currentMode === modelData
+                                                height: 26; width: mTxt.implicitWidth + 16; radius: 6; color: curMode ? elevated : bg; borderColor: curMode ? moss : stroke; borderWidth: 1
+                                                Text { id: mTxt; anchors.centerIn: parent; text: modelData; font.family: "JetBrains Mono"; font.pixelSize: 10; font.bold: curMode; color: curMode ? moss : fg }
+                                                MouseArea {
+                                                    anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                                                    onClicked: nexusEngine.applyMonitor(monCard.mon.name, modelData, monCard.mon.scale)
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    RowLayout {
+                                        Layout.fillWidth: true; spacing: 8
+                                        Text { text: "CUSTOM"; font.family: "JetBrains Mono"; font.pixelSize: 10; color: muted }
+                                        PxBox {
+                                            Layout.preferredWidth: 164; height: 28; radius: 6; color: bg; borderColor: customModeIn.activeFocus ? accent : stroke; borderWidth: 1
+                                            TextInput {
+                                                id: customModeIn
+                                                anchors.fill: parent; anchors.leftMargin: 8; anchors.rightMargin: 8
+                                                verticalAlignment: TextInput.AlignVCenter
+                                                font.family: "JetBrains Mono"; font.pixelSize: 11; color: fg; selectByMouse: true
+                                                text: monCard.mon.currentMode.replace("Hz", "")
+                                                Keys.onReturnPressed: nexusEngine.applyMonitor(monCard.mon.name, text, monCard.mon.scale)
+                                            }
+                                        }
+                                        PxBox {
+                                            height: 28; width: 68; radius: 6; color: accent; borderColor: accent; borderWidth: 1
+                                            Text { anchors.centerIn: parent; text: "Apply"; font.family: "Manrope"; font.pixelSize: 11; font.bold: true; color: accentFg }
+                                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: nexusEngine.applyMonitor(monCard.mon.name, customModeIn.text, monCard.mon.scale) }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        PxBox {
+                            Layout.fillWidth: true; implicitHeight: nlCol.implicitHeight + 24; radius: 12
+                            color: surface; borderColor: stroke; borderWidth: 1
+                            ColumnLayout {
+                                id: nlCol; anchors.fill: parent; anchors.margins: 12; spacing: 12
                                     RowLayout {
                                         Layout.fillWidth: true; spacing: 12
                                         Text { Layout.preferredWidth: 100; text: "BRIGHTNESS"; font.family: "JetBrains Mono"; font.pixelSize: 10; color: muted }

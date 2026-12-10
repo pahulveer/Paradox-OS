@@ -661,25 +661,47 @@ void NexusEngine::playTestSound() {
 void NexusEngine::refreshDisplay() {
     QVariantList mons;
     const QJsonArray arr = QJsonDocument::fromJson(runCmd("hyprctl", { "monitors", "-j" }).toUtf8()).array();
+
+    static const QStringList fallbackPresets = {
+        "2560x1440@60Hz", "1920x1080@60Hz", "1680x1050@60Hz",
+        "1600x900@60Hz",  "1440x900@60Hz",  "1366x768@60Hz",
+        "1280x800@60Hz",  "1280x720@60Hz"
+    };
+
+    auto normMode = [](QString m) -> QString {
+        m = m.trimmed();
+        m.replace(QRegularExpression("@([0-9]+)\\.00(?=Hz|$)"), "@\\1");
+        if (!m.endsWith("Hz")) m += "Hz";
+        return m;
+    };
+
     for (const QJsonValue& v : arr) {
         const QJsonObject o = v.toObject();
+        const QString monName = o.value("name").toString();
         const int w = o.value("width").toInt();
         const int h = o.value("height").toInt();
         const double hz = o.value("refreshRate").toDouble();
         const double scale = o.value("scale").toDouble(1.0);
 
+        const QString curMode = normMode(QString::number(w) + "x" + QString::number(h) + "@" + QString::number(hz, 'f', 2) + "Hz");
+
         QStringList modeList;
+        modeList.append(curMode);
+
         const QJsonArray avail = o.value("availableModes").toArray();
         for (const QJsonValue& mv : avail) {
-            const QString mStr = mv.toString();
+            const QString mStr = normMode(mv.toString());
             if (!mStr.isEmpty() && !modeList.contains(mStr)) modeList.append(mStr);
-            if (modeList.size() >= 10) break;
+            if (modeList.size() >= 12) break;
         }
-        const QString curMode = QString::number(w) + "x" + QString::number(h) + "@" + QString::number(hz, 'f', 2) + "Hz";
-        if (!modeList.contains(curMode)) modeList.prepend(curMode);
+
+        // Ensure virtual displays (VMware Virtual-1) still expose full standard presets
+        for (const QString& preset : fallbackPresets) {
+            if (!modeList.contains(preset)) modeList.append(preset);
+        }
 
         mons.append(QVariantMap{
-            { "name", o.value("name").toString() },
+            { "name", monName },
             { "desc", o.value("description").toString() },
             { "width", w },
             { "height", h },
@@ -710,12 +732,20 @@ void NexusEngine::refreshDisplay() {
 
 void NexusEngine::applyMonitor(const QString& name, const QString& mode, const QString& scale) {
     if (name.isEmpty()) return;
-    QString cleanMode = mode;
+    QString cleanMode = mode.trimmed();
     cleanMode.remove("Hz");
+    cleanMode.replace(QRegularExpression("@([0-9]+)\\.00$"), "@\\1");
+
     const QString spec = name + "," + cleanMode + ",auto," + scale;
-    runCmd("hyprctl", { "keyword", "monitor", spec });
-    setStatus("Applied display profile: " + spec);
-    QTimer::singleShot(350, this, &NexusEngine::refreshDisplay);
+    int rc = 1;
+    const QString out = runCmd("hyprctl", { "keyword", "monitor", spec }, 2000, &rc);
+
+    if (rc == 0 && out.trimmed() == "ok") {
+        setStatus("Applied " + spec);
+    } else {
+        setStatus("Monitor rejected (" + (out.isEmpty() ? "err" : out) + ") — disable VMware Autofit Guest if windowed");
+    }
+    QTimer::singleShot(300, this, &NexusEngine::refreshDisplay);
 }
 
 void NexusEngine::setBrightness(int percent) {
