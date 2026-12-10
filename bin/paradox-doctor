@@ -1,0 +1,171 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [ -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
+    export HYPRLAND_INSTANCE_SIGNATURE="$(ls -t "/run/user/$(id -u)/hypr/" 2>/dev/null | head -n1 || true)"
+fi
+
+FIX=0
+[ "${1:-}" = "--fix" ] && FIX=1
+
+REPO="$HOME/Paradox-OS"
+BIN_DIR="$HOME/.local/bin"
+APP_DIR="$HOME/.local/share/applications"
+PASS=0
+WARN=0
+FAIL=0
+
+ok()   { printf "  \033[32m[OK]\033[0m   %s\n" "$1"; PASS=$((PASS + 1)); }
+warn() { printf "  \033[33m[WARN]\033[0m %s\n" "$1"; WARN=$((WARN + 1)); }
+err()  { printf "  \033[31m[FAIL]\033[0m %s\n" "$1"; FAIL=$((FAIL + 1)); }
+
+printf "\nParadox OS — System Diagnostics%s\n\n" "$([ "$FIX" = "1" ] && echo " (Auto-Repair Mode)" || echo "")"
+
+# 1. Core CLI & Orchestration Scripts
+SCRIPTS=(paradox-winctl paradox-ws paradox-appctl paradox-shutter paradox-realm paradox-theme-sync paradox-doctor)
+for s in "${SCRIPTS[@]}"; do
+    src="$REPO/bin/$s"
+    dst="$BIN_DIR/$s"
+    if [ -x "$src" ] && [ -L "$dst" ] && [ -x "$dst" ]; then
+        ok "Script linked: $s"
+    else
+        if [ "$FIX" = "1" ] && [ -f "$src" ]; then
+            chmod +x "$src"
+            mkdir -p "$BIN_DIR"
+            ln -sfn "$src" "$dst"
+            ok "Repaired script link: $s"
+        else
+            err "Missing or broken script: $s ($dst)"
+        fi
+    fi
+done
+
+# Compatibility symlinks for Shutter
+for alias_bin in shutter paradox-shot; do
+    if [ -x "$BIN_DIR/$alias_bin" ]; then
+        ok "Alias linked: $alias_bin -> paradox-shutter"
+    elif [ "$FIX" = "1" ]; then
+        ln -sfn "$BIN_DIR/paradox-shutter" "$BIN_DIR/$alias_bin"
+        ok "Repaired alias: $alias_bin"
+    else
+        warn "Missing alias symlink: $alias_bin"
+    fi
+done
+
+# 2. Native C++20 / Qt6 Applications
+APPS=(rift pulse vault nexus aether scribe prism folio echo)
+for app in "${APPS[@]}"; do
+    bin_path="$REPO/apps/$app/build/$app"
+    link_path="$BIN_DIR/$app"
+    if [ -x "$bin_path" ] && [ -x "$link_path" ]; then
+        ok "Native app ready: $app"
+    else
+        if [ "$FIX" = "1" ] && [ -d "$REPO/apps/$app" ]; then
+            cmake -S "$REPO/apps/$app" -B "$REPO/apps/$app/build" -DCMAKE_BUILD_TYPE=Release >/dev/null
+            cmake --build "$REPO/apps/$app/build" -j"$(nproc)" >/dev/null
+            ln -sfn "$bin_path" "$link_path"
+            ok "Built and linked: $app"
+        else
+            err "Native app not built or unlinked: $app"
+        fi
+    fi
+done
+
+# 3. Desktop Entries & MIME Associations
+DESKTOPS=(rift pulse vault nexus aether scribe prism folio echo shutter)
+for d in "${DESKTOPS[@]}"; do
+    dsrc="$REPO/config/applications/$d.desktop"
+    ddst="$APP_DIR/$d.desktop"
+    if [ -f "$dsrc" ] && [ -L "$ddst" ]; then
+        ok "Desktop entry: $d.desktop"
+    elif [ "$FIX" = "1" ] && [ -f "$dsrc" ]; then
+        mkdir -p "$APP_DIR"
+        ln -sfn "$dsrc" "$ddst"
+        ok "Linked desktop entry: $d.desktop"
+    else
+        warn "Unlinked desktop entry: $d.desktop"
+    fi
+done
+
+if [ "$FIX" = "1" ]; then
+    update-desktop-database "$APP_DIR" 2>/dev/null || true
+    xdg-mime default rift.desktop inode/directory 2>/dev/null || true
+    xdg-mime default scribe.desktop text/plain text/markdown 2>/dev/null || true
+    xdg-mime default prism.desktop image/png image/jpeg image/webp 2>/dev/null || true
+    xdg-mime default folio.desktop application/pdf 2>/dev/null || true
+    xdg-mime default echo.desktop video/mp4 video/x-matroska audio/mpeg audio/flac 2>/dev/null || true
+fi
+
+# 4. Compositor, Hyprbars Plugin & Core Daemons
+if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
+    cfg_err="$(hyprctl configerrors 2>/dev/null || true)"
+    if [ -z "$cfg_err" ]; then
+        ok "Hyprland config clean (0 errors)"
+    else
+        err "Hyprland config errors detected: $cfg_err"
+    fi
+
+    if hyprctl plugin list 2>/dev/null | grep -qi "hyprbars"; then
+        ok "Plugin loaded: hyprbars"
+    elif [ "$FIX" = "1" ] && [ -f "$HOME/.local/lib/hyprland/hyprbars.so" ]; then
+        hyprctl plugin load "$HOME/.local/lib/hyprland/hyprbars.so" >/dev/null 2>&1 || true
+        ok "Reloaded hyprbars.so"
+    else
+        err "Plugin not loaded: hyprbars"
+    fi
+else
+    warn "No active Hyprland socket in environment"
+fi
+
+if pgrep -af "polkit.*agent" >/dev/null 2>&1; then
+    ok "Daemon running: Polkit Authentication Agent"
+elif [ "$FIX" = "1" ]; then
+    for a in /usr/libexec/kf6/polkit-kde-authentication-agent-1 /usr/libexec/polkit-kde-authentication-agent-1 /usr/libexec/hyprpolkitagent; do
+        if [ -x "$a" ]; then
+            nohup "$a" >/dev/null 2>&1 &
+            ok "Started Polkit agent: $a"
+            break
+        fi
+    done
+else
+    err "Polkit Authentication Agent is not running"
+fi
+
+if pgrep -x udiskie >/dev/null 2>&1; then
+    ok "Daemon running: udiskie USB automounter"
+elif [ "$FIX" = "1" ]; then
+    nohup udiskie --automount --notify --no-tray >/dev/null 2>&1 &
+    ok "Started udiskie USB automounter"
+else
+    err "udiskie USB automounter is not running"
+fi
+
+if pgrep -x quickshell >/dev/null 2>&1 || pgrep -x qs >/dev/null 2>&1; then
+    ok "Shell running: Quickshell"
+else
+    warn "Quickshell is not currently running"
+fi
+
+# 5. 5-Realm State & Wallpapers
+WALL_COUNT="$(find "$REPO/assets/wallpapers" -maxdepth 1 -name '*.png' 2>/dev/null | wc -l)"
+if [ "$WALL_COUNT" -ge 10 ]; then
+    ok "Realm wallpapers present: $WALL_COUNT / 10"
+elif [ "$FIX" = "1" ] && [ -x "$REPO/lib/paradox-ui/wallgen/build/paradox-wallgen" ]; then
+    "$REPO/lib/paradox-ui/wallgen/build/paradox-wallgen"
+    ok "Regenerated 10 Realm wallpapers"
+else
+    warn "Expected 10 Realm wallpapers, found $WALL_COUNT"
+fi
+
+if [ -f "$HOME/.config/paradox/realm.json" ]; then
+    REALM_INFO="$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); pol="Light" if d.get("light") else "Dark"; print(f"{d.get('name')} ({pol})")' "$HOME/.config/paradox/realm.json" 2>/dev/null || echo "Invalid JSON")"
+    ok "Active Realm state: $REALM_INFO"
+elif [ "$FIX" = "1" ]; then
+    "$BIN_DIR/paradox-realm" set moss dark >/dev/null
+    ok "Initialized default Realm: Moss (Dark)"
+else
+    err "Missing ~/.config/paradox/realm.json"
+fi
+
+printf "\nSummary: %d passed, %d warnings, %d failed\n\n" "$PASS" "$WARN" "$FAIL"
+[ "$FAIL" -eq 0 ]

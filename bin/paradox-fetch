@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+python3 - << 'PY'
+import json, os, platform, shutil, subprocess
+
+realm_path = os.path.expanduser("~/.config/paradox/realm.json")
+realm_name = "Moss"
+realm_tag = "Organic Sanctuary"
+polarity = "Dark"
+accent = "#EFA27A"
+moss = "#8FB89F"
+
+if os.path.isfile(realm_path):
+    try:
+        d = json.load(open(realm_path))
+        realm_name = d.get("name", realm_name)
+        realm_tag = d.get("tagline", realm_tag)
+        polarity = "Light" if d.get("light") else "Dark"
+        pal = d.get("palette", {})
+        accent = pal.get("accent", accent)
+        moss = pal.get("moss", moss)
+    except Exception:
+        pass
+
+def rgb(hex_col):
+    h = hex_col.lstrip("#")
+    if len(h) != 6:
+        return ""
+    r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+    return f"\033[38;2;{r};{g};{b}m"
+
+ACC = rgb(accent)
+SEC = rgb(moss)
+DIM = "\033[2m"
+RST = "\033[0m"
+BLD = "\033[1m"
+
+user = os.environ.get("USER", "creberus")
+host = platform.node() or "paradox"
+kernel = platform.release()
+
+# Memory
+mem_str = "Unknown"
+try:
+    info = {}
+    with open("/proc/meminfo") as f:
+        for line in f:
+            parts = line.split()
+            if len(parts) >= 2:
+                info[parts[0].rstrip(":")] = int(parts[1])
+    tot = info.get("MemTotal", 0) / (1024 * 1024)
+    avail = info.get("MemAvailable", 0) / (1024 * 1024)
+    used = max(0.0, tot - avail)
+    mem_str = f"{used:.1f} / {tot:.1f} GB"
+except Exception:
+    pass
+
+# Uptime
+up_str = "0m"
+try:
+    sec = int(float(open("/proc/uptime").read().split()[0]))
+    h, m = sec // 3600, (sec % 3600) // 60
+    up_str = f"{h}h {m}m" if h else f"{m}m"
+except Exception:
+    pass
+
+logo = [
+    f"  {ACC}   /\\   {RST}",
+    f"  {ACC}  /  \\  {RST}",
+    f"  {ACC} / /\\ \\ {RST}",
+    f"  {SEC}/_/  \\_\\{RST}",
+    f"  {DIM}PARADOX {RST}",
+]
+
+lines = [
+    f"{BLD}{ACC}{user}@{host}{RST}  {DIM}·  Paradox OS{RST}",
+    f"{SEC}Realm{RST}     {BLD}{realm_name}{RST} ({polarity}) — {DIM}{realm_tag}{RST}",
+    f"{SEC}Kernel{RST}    {kernel}",
+    f"{SEC}Shell{RST}     Hyprland + Quickshell + ParadoxUI",
+    f"{SEC}Memory{RST}    {mem_str}  {DIM}·  Uptime {up_str}{RST}",
+]
+
+print()
+for i in range(len(logo)):
+    print(f"{logo[i]}   {lines[i]}")
+print()
+PY

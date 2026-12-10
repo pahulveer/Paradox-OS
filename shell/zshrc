@@ -39,3 +39,8 @@ eval "$(starship init zsh)"
 # opencode
 export PATH=/home/creberus/.opencode/bin:$PATH
 export STITCH_API_KEY="AQ.Ab8RN6Jjen9PAg10Kq1up6qRLiXOVkYuSohDtn0PDKv-_ATOSw"
+
+# Paradox OS Realm Telemetry Banner
+if [[ -o interactive ]] && [ -x "$HOME/.local/bin/paradox-fetch" ]; then
+    "$HOME/.local/bin/paradox-fetch"
+fi
