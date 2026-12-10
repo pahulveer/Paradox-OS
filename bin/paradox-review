@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export PATH="$HOME/.opencode/bin:$HOME/.local/bin:$PATH"
+cd "$HOME/Paradox-OS"
+
+echo "=== 1. Compiling all 9 Paradox OS C++20/Qt6 apps ==="
+for app in rift pulse vault nexus aether scribe prism folio echo; do
+    cmake --build "apps/$app/build" -j"$(nproc)" >/dev/null
+done
+echo "All 9 binaries compiled cleanly."
+
+echo "=== 2. Running OpenCode headless architectural review ==="
+opencode run --agent reviewer \
+  "Review the current git status and git diff against specs/REALM_SPEC.md. Write your findings to stdout." \
+  | tee specs/REVIEW_REPORT.md
+
+if grep -q "^PASS" specs/REVIEW_REPORT.md; then
+    echo "=== REVIEW PASSED ==="
+    exit 0
+else
+    echo "=== REVIEW FLAGGED ISSUES — Check specs/REVIEW_REPORT.md ==="
+    exit 1
+fi

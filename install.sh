@@ -42,8 +42,10 @@ ln -sfn "$REPO/bin/paradox-firefox-theme" "$HOME/.local/bin/paradox-firefox-them
 ln -sfn "$REPO/bin/paradox-vscode-theme" "$HOME/.local/bin/paradox-vscode-theme"
 "$REPO/bin/paradox-vscode-theme" || true
 ln -sfn "$REPO/bin/paradox-theme-sync" "$HOME/.local/bin/paradox-theme-sync"
+ln -sfn "$REPO/bin/paradox-realm" "$HOME/.local/bin/paradox-realm"
 PARADOX_THEME="${PARADOX_THEME:-dark}"
 "$REPO/bin/paradox-theme-sync" "$PARADOX_THEME" || true
+ln -sfn "$REPO/bin/paradox-realm" "$HOME/.local/bin/paradox-realm"
 ln -sfn "$REPO/bin/paradox-winctl" "$HOME/.local/bin/paradox-winctl"
 ln -sfn "$REPO/bin/paradox-ws" "$HOME/.local/bin/paradox-ws"
 ln -sfn "$REPO/bin/paradox-appctl" "$HOME/.local/bin/paradox-appctl"
@@ -58,6 +60,7 @@ mkdir -p "$HOME/.config/environment.d"
 ln -sfn "$REPO/config/environment.d/paradox-render.conf" "$HOME/.config/environment.d/paradox-render.conf"
 
 # Keep repo immutable: qt6ct/qt5ct point to ~/.config/paradox/qt-active.conf managed by paradox-theme-sync
+ln -sfn "$REPO/bin/paradox-realm" "$HOME/.local/bin/paradox-realm"
 
 echo "==> [5/7] Installing PAM lock rule & Plymouth splash..."
 sudo install -Dm644 "$REPO/system/pam.d/paradox-lock" /etc/pam.d/paradox-lock

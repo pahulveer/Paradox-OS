@@ -13,19 +13,19 @@ ApplicationWindow {
     title: "Rift — " + fileEngine.folderLabel(fileEngine.currentPath)
 
     // Live Moss-Dark / Chalk-Light design tokens
-    readonly property bool light: fileEngine.isLight
-    readonly property color bg:        light ? "#F4F2EC" : "#0D1210"
-    readonly property color rail:      light ? "#ECE9E1" : "#111715"
-    readonly property color surface:   light ? "#E6E3DA" : "#161E1B"
-    readonly property color elevated:  light ? "#DDD9CE" : "#1E2824"
-    readonly property color stroke:    light ? "#D4CFC2" : "#222E29"
-    readonly property color fg:        light ? "#141917" : "#ECEAE4"
-    readonly property color muted:     light ? "#636D68" : "#7F8E87"
-    readonly property color accent:    light ? "#C96A44" : "#EFA27A"
-    readonly property color accentFg:  light ? "#F4F2EC" : "#0D1210"
-    readonly property color moss:      light ? "#35634E" : "#8FB89F"
-    readonly property color slate:     light ? "#3A6478" : "#86AAB8"
-    readonly property color danger:    light ? "#B34C3B" : "#D47A6A"
+    readonly property bool light: PxTheme.isLight
+    readonly property color bg:       PxTheme.bg
+    readonly property color rail:     PxTheme.rail
+    readonly property color surface:  PxTheme.surface
+    readonly property color elevated: PxTheme.elevated
+    readonly property color stroke:   PxTheme.stroke
+    readonly property color fg:       PxTheme.fg
+    readonly property color muted:    PxTheme.muted
+    readonly property color accent:   PxTheme.accent
+    readonly property color accentFg: PxTheme.accentFg
+    readonly property color moss:     PxTheme.moss
+    readonly property color slate:    PxTheme.slate
+    readonly property color danger:   PxTheme.danger
 
     property bool gridMode: false
     property bool showInspector: true

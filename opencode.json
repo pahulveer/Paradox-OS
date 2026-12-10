@@ -1,0 +1,25 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "stitch": {
+      "type": "remote",
+      "url": "https://stitch.googleapis.com/mcp",
+      "headers": {
+        "Authorization": "Bearer {env:STITCH_API_KEY}"
+      },
+      "enabled": true
+    }
+  },
+  "agent": {
+    "reviewer": {
+      "description": "Paradox OS automated C++20, QML, Hyprland, and ISO gatekeeper",
+      "mode": "primary",
+      "prompt": "You are the strict Paradox OS automated code reviewer. Inspect git status and git diff against specs/REALM_SPEC.md. Check: (1) Zero hardcoded Moss hexes (#0D1210, #161E1B, #EFA27A, #8FB89F) remain in app QML files—all surfaces and accents must bind to PxTheme/Theme; (2) Every Realm transforms structure, corner radius, border stroke, Crown dial, Sidebar/Dock layout, and window behavior—not just colors; (3) No Rectangle uses border.width with radius (must use PxBox); (4) All 9 C++20 binaries compile cleanly; (5) ISO skeleton configs stay synced. Output PASS on line 1 if completely clean, or FAIL followed by a numbered list of exact file:line defects.",
+      "tools": {
+        "write": false,
+        "edit": false,
+        "bash": true
+      }
+    }
+  }
+}

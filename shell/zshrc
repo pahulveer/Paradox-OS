@@ -35,3 +35,7 @@ ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE="fg=#525661"
 [ -f /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh ] && source /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
 
 eval "$(starship init zsh)"
+
+# opencode
+export PATH=/home/creberus/.opencode/bin:$PATH
+export STITCH_API_KEY="AQ.Ab8RN6Jjen9PAg10Kq1up6qRLiXOVkYuSohDtn0PDKv-_ATOSw"

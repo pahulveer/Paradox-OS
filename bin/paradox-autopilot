@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export PATH="$HOME/.opencode/bin:$HOME/.local/bin:$PATH"
+
+cd "$HOME/Paradox-OS"
+mkdir -p specs
+
+TASK="${1:-Implement all 5 Realms defined in specs/REALM_SPEC.md across ParadoxUI, all 9 C++20 apps, Quickshell, Hyprland, and ISO configs.}"
+MAX_RETRIES=4
+
+compile_all() {
+    echo ">>> [BUILD] Compiling all 9 C++20/Qt6 apps..."
+    for app in rift pulse vault nexus aether scribe prism folio echo; do
+        cmake -S "apps/$app" -B "apps/$app/build" -DCMAKE_BUILD_TYPE=Release >/dev/null
+        if ! cmake --build "apps/$app/build" -j"$(nproc)" >"specs/build_${app}.log" 2>&1; then
+            echo "BUILD_FAILED:$app"
+            return 1
+        fi
+    done
+    echo ">>> [BUILD] All 9 binaries compiled cleanly."
+    return 0
+}
+
+echo ">>> [PHASE 1] Running Gemini CLI builder in autonomous --yolo mode..."
+gemini --yolo -p "You are the autonomous Paradox OS systems engineer working in $HOME/Paradox-OS.
+Task: $TASK
+Rules:
+1. Read specs/REALM_SPEC.md first if it exists.
+2. Query the Stitch MCP server for any matching Realm screens/design DNA and save extracted tokens to specs/STITCH_DNA.md.
+3. Implement full structural + visual + behavioral changes across lib/paradox-ui/, all 9 apps (rift, pulse, vault, nexus, aether, scribe, prism, folio, echo), config/quickshell/, config/hypr/, bin/paradox-realm, and iso/ (if present).
+4. Never use Rectangle with both radius and border.width—always use PxBox from ParadoxUI 1.0.
+5. Do not leave placeholder TODOs or partial implementations."
+
+for attempt in $(seq 1 "$MAX_RETRIES"); do
+    echo ">>> [GATE $attempt/$MAX_RETRIES] Verifying C++ builds..."
+    if ! build_err="$(compile_all)"; then
+        failed_app="${build_err#BUILD_FAILED:}"
+        echo ">>> [AUTO-FIX] Compilation failed in $failed_app. Feeding compiler log back to Gemini CLI..."
+        gemini --yolo -p "Compilation of apps/$failed_app failed. Read specs/build_${failed_app}.log, fix all C++/CMake errors immediately, and verify the build succeeds."
+        continue
+    fi
+
+    echo ">>> [GATE $attempt/$MAX_RETRIES] Running OpenCode headless code review..."
+    opencode run --agent reviewer \
+      "Audit the current git status and git diff against specs/REALM_SPEC.md. Start output with PASS if zero defects exist, or FAIL with exact file:line issues." \
+      | tee specs/REVIEW_REPORT.md
+
+    if grep -q "^PASS" specs/REVIEW_REPORT.md; then
+        echo ">>> [SUCCESS] OpenCode review passed! Committing to Git..."
+        git add -A
+        git commit -m "Autopilot: $TASK" || true
+        git push || true
+        exit 0
+    fi
+
+    echo ">>> [AUTO-FIX] OpenCode flagged issues. Feeding specs/REVIEW_REPORT.md back to Gemini CLI..."
+    gemini --yolo -p "OpenCode automated review flagged defects in specs/REVIEW_REPORT.md. Read specs/REVIEW_REPORT.md in full, fix every listed issue across the repository, and ensure no regressions."
+done
+
+echo ">>> [STOPPED] Reached $MAX_RETRIES attempts without PASS. Inspect specs/REVIEW_REPORT.md."
+exit 1

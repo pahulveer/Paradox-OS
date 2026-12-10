@@ -1,0 +1,231 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [ -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
+    export HYPRLAND_INSTANCE_SIGNATURE="$(ls -t "/run/user/$(id -u)/hypr/" 2>/dev/null | head -n1 || true)"
+fi
+
+STATE_DIR="$HOME/.config/paradox"
+REALM_JSON="$STATE_DIR/realm.json"
+MODE_FILE="$STATE_DIR/theme-mode"
+WALL_FILE="$STATE_DIR/wallpaper"
+FOOT_THEME="$HOME/.config/foot/paradox-theme.ini"
+WALL_DIR="$HOME/Paradox-OS/assets/wallpapers"
+mkdir -p "$STATE_DIR" "$HOME/.config/foot"
+
+python3 - "$REALM_JSON" "$MODE_FILE" "$WALL_FILE" "$FOOT_THEME" "$WALL_DIR" "$@" << 'PY'
+import json, os, subprocess, sys
+
+realm_json, mode_file, wall_file, foot_theme, wall_dir = sys.argv[1:6]
+args = sys.argv[6:]
+cmd = args[0].lower() if args else "status"
+
+REALMS = {
+    "moss": {
+        "name": "Moss",
+        "tagline": "Organic Sanctuary",
+        "floating": True,
+        "cardRadius": 12,
+        "pillRadius": 8,
+        "radiusScale": 1.0,
+        "borderWidth": 1,
+        "gapsIn": 6,
+        "gapsOut": 12,
+        "barHeight": 30,
+        "specularRim": False,
+        "dark": {
+            "bg": "#0D1210", "rail": "#111715", "surface": "#161E1B", "elevated": "#1E2824",
+            "stroke": "#222E29", "fg": "#ECEAE4", "muted": "#7F8E87",
+            "accent": "#EFA27A", "accentFg": "#0D1210", "moss": "#8FB89F", "slate": "#86AAB8", "danger": "#D47A6A"
+        },
+        "light": {
+            "bg": "#F4F2EC", "rail": "#ECE9E1", "surface": "#E6E3DA", "elevated": "#DDD9CE",
+            "stroke": "#D4CFC2", "fg": "#141917", "muted": "#636D68",
+            "accent": "#C96A44", "accentFg": "#F4F2EC", "moss": "#35634E", "slate": "#3A6478", "danger": "#B34C3B"
+        }
+    },
+    "chronograph": {
+        "name": "Chronograph",
+        "tagline": "Watchmaker's Instrument",
+        "floating": False,
+        "cardRadius": 4,
+        "pillRadius": 3,
+        "radiusScale": 0.35,
+        "borderWidth": 1,
+        "gapsIn": 4,
+        "gapsOut": 8,
+        "barHeight": 28,
+        "specularRim": False,
+        "dark": {
+            "bg": "#0E0E10", "rail": "#131316", "surface": "#19191D", "elevated": "#222228",
+            "stroke": "#2E2E36", "fg": "#F0EDE6", "muted": "#8A8780",
+            "accent": "#D99B4E", "accentFg": "#0E0E10", "moss": "#82A894", "slate": "#7FA0B8", "danger": "#D46A5E"
+        },
+        "light": {
+            "bg": "#F2EFE9", "rail": "#E8E4DC", "surface": "#DFDBD1", "elevated": "#D4CFC3",
+            "stroke": "#C2BCB0", "fg": "#171614", "muted": "#615E57",
+            "accent": "#B36E1E", "accentFg": "#F2EFE9", "moss": "#2F5E49", "slate": "#325870", "danger": "#B34438"
+        }
+    },
+    "sumi": {
+        "name": "Sumi",
+        "tagline": "Brutalist Manga & Ink",
+        "floating": False,
+        "cardRadius": 0,
+        "pillRadius": 0,
+        "radiusScale": 0.0,
+        "borderWidth": 2,
+        "gapsIn": 3,
+        "gapsOut": 6,
+        "barHeight": 28,
+        "specularRim": False,
+        "dark": {
+            "bg": "#09090B", "rail": "#0E0E11", "surface": "#141418", "elevated": "#1E1E24",
+            "stroke": "#3A3A44", "fg": "#F5F2EB", "muted": "#8C8A84",
+            "accent": "#E03E2D", "accentFg": "#F5F2EB", "moss": "#A8B8A2", "slate": "#8CA2B5", "danger": "#E03E2D"
+        },
+        "light": {
+            "bg": "#F6F3EC", "rail": "#EDE9DF", "surface": "#E4DFD3", "elevated": "#D8D2C4",
+            "stroke": "#18181C", "fg": "#111114", "muted": "#55534E",
+            "accent": "#C92A1D", "accentFg": "#F6F3EC", "moss": "#2D523E", "slate": "#2E4E66", "danger": "#C92A1D"
+        }
+    },
+    "vitreous": {
+        "name": "Vitreous",
+        "tagline": "Liquid-Glass Refraction",
+        "floating": True,
+        "cardRadius": 16,
+        "pillRadius": 11,
+        "radiusScale": 1.35,
+        "borderWidth": 1,
+        "gapsIn": 8,
+        "gapsOut": 16,
+        "barHeight": 32,
+        "specularRim": True,
+        "dark": {
+            "bg": "#0A1016", "rail": "#0F1720", "surface": "#14202C", "elevated": "#1C2C3C",
+            "stroke": "#294054", "fg": "#EDF4F8", "muted": "#7D96A8",
+            "accent": "#6CE0D4", "accentFg": "#0A1016", "moss": "#7AD4B4", "slate": "#8EC5DB", "danger": "#E07A7A"
+        },
+        "light": {
+            "bg": "#EEF4F8", "rail": "#E3ECF2", "surface": "#D8E4EC", "elevated": "#CAD9E4",
+            "stroke": "#B4C8D6", "fg": "#101C24", "muted": "#526878",
+            "accent": "#1A8C82", "accentFg": "#EEF4F8", "moss": "#276E56", "slate": "#2C5D73", "danger": "#B84646"
+        }
+    },
+    "monolith": {
+        "name": "Monolith",
+        "tagline": "Neo-Brutalist Concrete",
+        "floating": False,
+        "cardRadius": 2,
+        "pillRadius": 2,
+        "radiusScale": 0.15,
+        "borderWidth": 2,
+        "gapsIn": 5,
+        "gapsOut": 10,
+        "barHeight": 32,
+        "specularRim": False,
+        "dark": {
+            "bg": "#101012", "rail": "#151518", "surface": "#1C1C20", "elevated": "#26262C",
+            "stroke": "#3C3C44", "fg": "#EDEDEF", "muted": "#8A8A92",
+            "accent": "#E85D3F", "accentFg": "#101012", "moss": "#92B09C", "slate": "#889EB0", "danger": "#E85D3F"
+        },
+        "light": {
+            "bg": "#ECECE9", "rail": "#E2E2DE", "surface": "#D7D7D2", "elevated": "#C9C9C3",
+            "stroke": "#26262B", "fg": "#161619", "muted": "#57575E",
+            "accent": "#C93B1E", "accentFg": "#ECECE9", "moss": "#335943", "slate": "#365369", "danger": "#C93B1E"
+        }
+    }
+}
+
+ORDER = ["moss", "chronograph", "sumi", "vitreous", "monolith"]
+
+def load_current():
+    rid, light = "moss", False
+    if os.path.isfile(realm_json):
+        try:
+            d = json.load(open(realm_json))
+            if d.get("id") in REALMS:
+                rid = d["id"]
+            light = bool(d.get("light", False))
+        except Exception:
+            pass
+    elif os.path.isfile(mode_file):
+        light = "light" in open(mode_file).read().lower()
+    return rid, light
+
+rid, light = load_current()
+
+if cmd == "list":
+    print(json.dumps([{"id": k, "name": REALMS[k]["name"], "tagline": REALMS[k]["tagline"], "active": k == rid} for k in ORDER]))
+    sys.exit(0)
+elif cmd == "status":
+    if os.path.isfile(realm_json):
+        print(open(realm_json).read())
+    else:
+        cmd = "apply"
+elif cmd == "set":
+    target = args[1].lower() if len(args) > 1 else rid
+    if target not in REALMS:
+        sys.exit(1)
+    rid = target
+    if len(args) > 2 and args[2].lower() in ("light", "dark"):
+        light = (args[2].lower() == "light")
+elif cmd == "polarity":
+    pol = args[1].lower() if len(args) > 1 else ("dark" if light else "light")
+    light = (pol == "light")
+elif cmd in ("next", "prev"):
+    idx = ORDER.index(rid)
+    step = 1 if cmd == "next" else -1
+    rid = ORDER[(idx + step) % len(ORDER)]
+
+spec = REALMS[rid]
+pal = spec["light" if light else "dark"]
+wall_path = os.path.join(wall_dir, f"{rid}-{'light' if light else 'dark'}.png")
+
+payload = {
+    "id": rid,
+    "name": spec["name"],
+    "tagline": spec["tagline"],
+    "light": light,
+    "floating": spec["floating"],
+    "cardRadius": spec["cardRadius"],
+    "pillRadius": spec["pillRadius"],
+    "radiusScale": spec["radiusScale"],
+    "borderWidth": spec["borderWidth"],
+    "gapsIn": spec["gapsIn"],
+    "gapsOut": spec["gapsOut"],
+    "barHeight": spec["barHeight"],
+    "specularRim": spec["specularRim"],
+    "wallpaper": wall_path,
+    "palette": pal,
+}
+
+with open(realm_json, "w") as f:
+    json.dump(payload, f, indent=2)
+
+with open(mode_file, "w") as f:
+    f.write("light\n" if light else "dark\n")
+
+if os.path.isfile(wall_path):
+    with open(wall_file, "w") as f:
+        f.write(wall_path + "\n")
+
+def h(c): return c.lstrip("#")
+with open(foot_theme, "w") as f:
+    f.write(f"[colors]\nbackground={h(pal['bg'])}\nforeground={h(pal['fg'])}\n")
+    f.write(f"regular0={h(pal['rail'])}\nregular1={h(pal['danger'])}\nregular2={h(pal['moss'])}\nregular3={h(pal['accent'])}\n")
+    f.write(f"regular4={h(pal['slate'])}\nregular5={h(pal['accent'])}\nregular6={h(pal['moss'])}\nregular7={h(pal['fg'])}\n")
+
+if os.path.isfile(wall_path):
+    if subprocess.run(["which", "swww"], capture_output=True).returncode == 0:
+        subprocess.Popen(["swww", "img", wall_path, "--transition-type", "fade", "--transition-duration", "0.45"],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    elif subprocess.run(["which", "swaybg"], capture_output=True).returncode == 0:
+        subprocess.run(["pkill", "-x", "swaybg"], stderr=subprocess.DEVNULL)
+        subprocess.Popen(["swaybg", "-i", wall_path, "-m", "fill"],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+subprocess.run(["hyprctl", "reload"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+print(f"Realm active: {spec['name']} ({'Chalk-Light' if light else 'Dark'})")
+PY
