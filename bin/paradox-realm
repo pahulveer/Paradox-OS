@@ -226,6 +226,21 @@ if os.path.isfile(wall_path):
         subprocess.Popen(["swaybg", "-i", wall_path, "-m", "fill"],
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
+# Mirror active Realm & wallpaper to /var/lib/paradox-gate for the boot greeter
+gate_dir = "/var/lib/paradox-gate"
+if os.path.isdir(gate_dir) and os.access(gate_dir, os.W_OK):
+    import shutil
+    gate_wall = os.path.join(gate_dir, "wallpaper.png")
+    if os.path.isfile(wall_path):
+        shutil.copyfile(wall_path, gate_wall)
+        os.chmod(gate_wall, 0o644)
+    gate_payload = dict(payload)
+    gate_payload["wallpaper"] = gate_wall
+    gate_json = os.path.join(gate_dir, "realm.json")
+    with open(gate_json, "w") as gf:
+        json.dump(gate_payload, gf, indent=2)
+    os.chmod(gate_json, 0o644)
+
 subprocess.run(["hyprctl", "reload"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 print(f"Realm active: {spec['name']} ({'Chalk-Light' if light else 'Dark'})")
 PY
