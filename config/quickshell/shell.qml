@@ -113,9 +113,14 @@ ShellRoot {
 
         MouseArea {
             anchors.fill: parent
-            hoverEnabled: true
-            onEntered: ShellState.toggleWheel()
-            onWheel: (wheel) => {
+            cursorShape: Qt.PointingHandCursor
+            onClicked: {
+                if (!ShellState.wheelOpen) ShellState.toggleWheel();
+            }
+        }
+
+        WheelHandler {
+            onWheel: (event) => {
                 if (!ShellState.wheelOpen) ShellState.toggleWheel();
             }
         }

@@ -667,12 +667,10 @@ PanelWindow {
                                             ];
                                         }
                                         if (c === "Workspaces") {
-                                            return [
-                                                { k: "Space 01", v: ShellState.workspaceNames[1] },
-                                                { k: "Space 02", v: ShellState.workspaceNames[2] },
-                                                { k: "Space 03", v: ShellState.workspaceNames[3] },
-                                                { k: "Space 04", v: ShellState.workspaceNames[4] }
-                                            ];
+                                            return (ShellState.workspaces || []).map(w => ({
+                                                k: "Space " + (w.index < 10 ? "0" + w.index : "" + w.index),
+                                                v: (ShellState.workspaceNames[w.id] || ("Desktop " + w.index)) + (w.active ? " (Active)" : "")
+                                            }));
                                         }
                                         if (c === "Keyboard & mouse") {
                                             return [

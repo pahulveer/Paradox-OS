@@ -80,7 +80,24 @@ Singleton {
     }
 
     // --- Hyprland Workspaces & Windows Cache ---
+    readonly property string wsBin: Quickshell.env("HOME") + "/.local/bin/paradox-ws"
     property var workspaceNames: ({ 1: "Focus", 2: "Build", 3: "Explore", 4: "System" })
+    property var workspaces: [{ id: 1, index: 1, active: true, windows: 0 }]
+    readonly property int activeWorkspaceId: {
+        const ws = root.workspaces || [];
+        for (let i = 0; i < ws.length; i++) {
+            if (ws[i] && ws[i].active) return ws[i].id;
+        }
+        return Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 1;
+    }
+    readonly property int activeWorkspaceIndex: {
+        const ws = root.workspaces || [];
+        for (let i = 0; i < ws.length; i++) {
+            if (ws[i] && ws[i].active) return ws[i].index;
+        }
+        return 1;
+    }
+    property bool anyWindowExpanded: false
     property var clientsList: []
 
     // --- Hyprland Active & Minimized Windows (chronological via hyprctl clients -j) ---
@@ -97,7 +114,20 @@ Singleton {
         id: hyprRefreshDebounce
         interval: 40
         repeat: false
-        onTriggered: root.refreshHyprland()
+        onTriggered: {
+            root.refreshWorkspaces();
+            root.refreshHyprland();
+        }
+    }
+
+    Timer {
+        id: wsRefreshDebounce
+        interval: 60
+        repeat: false
+        onTriggered: {
+            root.refreshWorkspaces();
+            root.refreshHyprland();
+        }
     }
 
     Connections {
@@ -106,10 +136,38 @@ Singleton {
             const n = event.name;
             if (n === "openwindow" || n === "closewindow" || n === "movewindow" || n === "movewindowv2" ||
                 n === "activewindow" || n === "activewindowv2" || n === "workspace" || n === "workspacev2" ||
+                n === "createworkspace" || n === "destroyworkspace" ||
                 n === "fullscreen" || n === "changefloatingmode") {
                 hyprRefreshDebounce.restart();
             }
         }
+    }
+
+    function newWorkspace() {
+        Quickshell.execDetached([wsBin, "new"]);
+        wsRefreshDebounce.restart();
+    }
+
+    function switchWorkspace(id) {
+        if (!id) return;
+        Quickshell.execDetached([wsBin, "switch", "" + id]);
+        wsRefreshDebounce.restart();
+    }
+
+    function closeWorkspace(id) {
+        if (!id) return;
+        Quickshell.execDetached([wsBin, "close", "" + id]);
+        wsRefreshDebounce.restart();
+    }
+
+    function nextWorkspace() {
+        Quickshell.execDetached([wsBin, "next"]);
+        wsRefreshDebounce.restart();
+    }
+
+    function prevWorkspace() {
+        Quickshell.execDetached([wsBin, "prev"]);
+        wsRefreshDebounce.restart();
     }
 
     function minimizeActiveWindow() {
@@ -136,6 +194,47 @@ Singleton {
 
     function closeActiveWindow() {
         Quickshell.execDetached([winctlBin, "close"]);
+    }
+
+    function _findMatchingClient(appClassRegex) {
+        const list = root.clientsList || [];
+        let rx;
+        try {
+            rx = new RegExp(appClassRegex, "i");
+        } catch (e) {
+            return null;
+        }
+        for (let i = 0; i < list.length; i++) {
+            const c = list[i];
+            if (!c) continue;
+            const cls = c["class"] || "";
+            const initCls = c.initialClass || "";
+            if (rx.test(cls) || rx.test(initCls)) return c;
+        }
+        return null;
+    }
+
+    function hasMatchingWindow(appClassRegex) {
+        return _findMatchingClient(appClassRegex) !== null;
+    }
+
+    function launchOrFocus(appClassRegex, execPath) {
+        const match = _findMatchingClient(appClassRegex);
+        if (match && match.address) {
+            const wsName = match.workspace ? (match.workspace.name || "") : "";
+            if (wsName === "special:minimized") {
+                Quickshell.execDetached([winctlBin, "restore", "" + match.address]);
+            } else {
+                Quickshell.execDetached(["/usr/bin/hyprctl", "dispatch", "hl.dsp.focus({ window = 'address:" + match.address + "' })"]);
+            }
+            return;
+        }
+        launchApp(execPath);
+    }
+
+    function launchApp(execPath) {
+        if (!execPath) return;
+        Quickshell.execDetached(["/usr/bin/sh", "-c", execPath + " >/dev/null 2>&1 &"]);
     }
     property var recentFiles: []
     property var clipboardItems: []
@@ -533,6 +632,7 @@ Singleton {
 
     Component.onCompleted: {
         refreshTelemetry();
+        refreshWorkspaces();
         refreshHyprland();
         refreshFiles();
     }
@@ -586,6 +686,10 @@ Singleton {
 
     function refreshTelemetry() {
         if (!telemetryProc.running) telemetryProc.running = true;
+    }
+
+    function refreshWorkspaces() {
+        if (!wsProc.running) wsProc.running = true;
     }
 
     function refreshHyprland() {
@@ -685,6 +789,21 @@ Singleton {
     }
 
     Process {
+        id: wsProc
+        command: [root.wsBin, "list"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const arr = JSON.parse(this.text.trim() || "[]");
+                    if (Array.isArray(arr) && arr.length > 0) {
+                        root.workspaces = arr;
+                    }
+                } catch (e) {}
+            }
+        }
+    }
+
+    Process {
         id: hyprProc
         command: ["hyprctl", "clients", "-j"]
         stdout: StdioCollector {
@@ -695,21 +814,30 @@ Singleton {
                     root.clientsList = list;
 
                     let active = null;
+                    let expanded = false;
+                    const activeWs = root.activeWorkspaceId;
                     const byAddr = {};
                     const minAddrs = [];
                     for (let i = 0; i < list.length; i++) {
                         const c = list[i];
                         if (!c) continue;
                         const wsName = c.workspace ? (c.workspace.name || "") : "";
+                        const wsId = c.workspace ? (c.workspace.id || -1) : -1;
                         if (wsName === "special:minimized") {
                             if (c.address) {
                                 byAddr[c.address] = c;
                                 minAddrs.push(c.address);
                             }
-                        } else if (c.focusHistoryID === 0) {
-                            active = c;
+                        } else {
+                            if (wsId === activeWs && ((c.fullscreen || 0) > 0 || (c.fullscreenClient || 0) > 0)) {
+                                expanded = true;
+                            }
+                            if (c.focusHistoryID === 0) {
+                                active = c;
+                            }
                         }
                     }
+                    root.anyWindowExpanded = expanded;
 
                     root.activeWindow = active ? {
                         address: "" + (active.address || ""),
@@ -753,6 +881,7 @@ Singleton {
                     root.leftMinimized = evens.slice(0, 3).reverse();
                     root.rightMinimized = odds.slice(0, 3);
                 } catch (e) {
+                    root.anyWindowExpanded = false;
                     root.clientsList = [];
                     root.activeWindow = null;
                     root.minimizedWindows = [];

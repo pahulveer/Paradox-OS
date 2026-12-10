@@ -17,7 +17,7 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: ShellState.spacesOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
-    readonly property int activeWsId: Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 1
+    readonly property int activeWsId: ShellState.activeWorkspaceId
     property int moveTargetWindowIdx: -1
 
     // Reactive live list bound directly to Hyprland.toplevels + lastIpcObject metadata
@@ -71,11 +71,14 @@ PanelWindow {
         anchors.fill: parent
         Keys.onEscapePressed: ShellState.closeSpaces()
         Keys.onPressed: event => {
-            if (event.key >= Qt.Key_1 && event.key <= Qt.Key_4) {
-                const ws = (event.key - Qt.Key_1) + 1;
-                Hyprland.dispatch("hl.dsp.focus({ workspace = " + ws + " })");
-                ShellState.closeSpaces();
-                event.accepted = true;
+            if (event.key >= Qt.Key_1 && event.key <= Qt.Key_9) {
+                const pos = event.key - Qt.Key_1;
+                const list = ShellState.workspaces || [];
+                if (pos < list.length) {
+                    ShellState.switchWorkspace(list[pos].id);
+                    ShellState.closeSpaces();
+                    event.accepted = true;
+                }
             }
         }
     }
@@ -122,7 +125,7 @@ PanelWindow {
                         renderType: Text.NativeRendering
                     }
                     Text {
-                        text: "4 workspaces  ·  " + root.liveToplevels.length + (root.liveToplevels.length === 1 ? " open window" : " open windows")
+                        text: (ShellState.workspaces || []).length + ((ShellState.workspaces || []).length === 1 ? " workspace  ·  " : " workspaces  ·  ") + root.liveToplevels.length + (root.liveToplevels.length === 1 ? " open window" : " open windows")
                         color: Theme.textMuted
                         font.family: Theme.fontUI
                         font.pixelSize: 12
@@ -151,171 +154,260 @@ PanelWindow {
                 }
             }
 
-            // Equal 4-Column RowLayout for Workspaces 01..04
-            RowLayout {
+            // Dynamic Workspaces Flow (driven by ShellState.workspaces + New Workspace card)
+            Flickable {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 240
-                spacing: 12
+                Layout.preferredHeight: 248
+                contentWidth: width
+                contentHeight: wsFlow.implicitHeight
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
 
-                Repeater {
-                    model: [1, 2, 3, 4]
+                Flow {
+                    id: wsFlow
+                    width: parent.width
+                    spacing: 12
 
-                    delegate: ColumnLayout {
-                        id: wsCol
-                        required property int modelData
-                        readonly property int wsId: modelData
-                        readonly property string wsName: ShellState.workspaceNames[wsId] || ("Space " + wsId)
-                        readonly property bool isCurrent: root.activeWsId === wsId
-                        readonly property var wins: root.clientsForSpace(wsId)
+                    Repeater {
+                        model: ShellState.workspaces
 
-                        Layout.fillWidth: true
-                        Layout.preferredWidth: 1
-                        Layout.fillHeight: true
+                        delegate: ColumnLayout {
+                            id: wsCol
+                            required property var modelData
+                            readonly property int wsId: modelData.id
+                            readonly property int wsIdx: modelData.index
+                            readonly property string wsName: ShellState.workspaceNames[wsId] || ("Space " + (wsIdx < 10 ? "0" + wsIdx : wsIdx))
+                            readonly property bool isCurrent: !!modelData.active
+                            readonly property var wins: root.clientsForSpace(wsId)
+
+                            width: 248
+                            height: 236
+                            spacing: 8
+
+                            Rectangle {
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                radius: Theme.panelRadius
+                                color: wsCardM.containsMouse ? Theme.bgTileAlt : Theme.bgPanelGlass
+                                border.width: wsCol.isCurrent ? 2 : 1
+                                border.color: wsCol.isCurrent ? Theme.accent : Theme.borderHairline
+                                clip: true
+
+                                // Live Hyprland Toplevel Previews inside Space
+                                ColumnLayout {
+                                    anchors.fill: parent
+                                    anchors.margins: 10
+                                    spacing: 7
+                                    visible: wsCol.wins.length > 0
+
+                                    Repeater {
+                                        model: Math.min(2, wsCol.wins.length)
+                                        delegate: Rectangle {
+                                            id: winBox
+                                            required property int index
+                                            readonly property var win: wsCol.wins[index]
+                                            Layout.fillWidth: true
+                                            Layout.fillHeight: true
+                                            radius: 10
+                                            color: index === 0 ? "#13221C" : Theme.bgTile
+                                            border.width: 1
+                                            border.color: Theme.borderHairline
+
+                                            ColumnLayout {
+                                                anchors.fill: parent
+                                                anchors.margins: 10
+                                                spacing: 4
+
+                                                RowLayout {
+                                                    spacing: 6
+                                                    SvgIcon {
+                                                        name: (winBox.win.appClass || "").toLowerCase().includes("foot") ? "terminal" : "window"
+                                                        size: 12
+                                                        color: Theme.textSecondary
+                                                    }
+                                                    Text {
+                                                        Layout.fillWidth: true
+                                                        text: winBox.win.appClass
+                                                        color: Theme.textSecondary
+                                                        font.family: Theme.fontUI
+                                                        font.pixelSize: 11
+                                                        font.weight: Font.Medium
+                                                        elide: Text.ElideRight
+                                                        renderType: Text.NativeRendering
+                                                    }
+                                                }
+
+                                                Rectangle { Layout.fillWidth: true; height: 1; color: Theme.borderHairline }
+
+                                                Text {
+                                                    Layout.fillWidth: true
+                                                    text: winBox.win.title || winBox.win.appClass || "Window"
+                                                    color: Theme.textBone
+                                                    font.family: Theme.fontUI
+                                                    font.pixelSize: 11
+                                                    font.weight: Font.Medium
+                                                    wrapMode: Text.WordWrap
+                                                    maximumLineCount: 2
+                                                    elide: Text.ElideRight
+                                                    renderType: Text.NativeRendering
+                                                }
+
+                                                Item { Layout.fillHeight: true }
+
+                                                Text {
+                                                    text: (winBox.win.floating ? "Floating" : "Tiled") + (winBox.win.pid > 0 ? (" · " + winBox.win.pid) : "")
+                                                    color: Theme.textDim
+                                                    font.family: Theme.fontMono
+                                                    font.pixelSize: 9
+                                                    renderType: Text.NativeRendering
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // Clean empty space state
+                                ColumnLayout {
+                                    anchors.centerIn: parent
+                                    spacing: 4
+                                    visible: wsCol.wins.length === 0
+                                    SvgIcon {
+                                        Layout.alignment: Qt.AlignHCenter
+                                        name: "spaces"
+                                        size: 20
+                                        color: Theme.textDim
+                                    }
+                                    Text {
+                                        Layout.alignment: Qt.AlignHCenter
+                                        text: wsCol.wsName + " is clear"
+                                        color: Theme.textMuted
+                                        font.family: Theme.fontUI
+                                        font.pixelSize: 11
+                                        renderType: Text.NativeRendering
+                                    }
+                                }
+
+                                MouseArea {
+                                    id: wsCardM
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        ShellState.switchWorkspace(wsCol.wsId);
+                                        ShellState.closeSpaces();
+                                    }
+                                }
+
+                                // Close workspace button (when > 1 workspace)
+                                Rectangle {
+                                    visible: (ShellState.workspaces || []).length > 1
+                                    width: 22
+                                    height: 22
+                                    radius: 11
+                                    anchors.top: parent.top
+                                    anchors.right: parent.right
+                                    anchors.margins: 8
+                                    color: wsCloseCardM.containsMouse ? Theme.bgTileHover : Theme.bgTile
+                                    border.width: 1
+                                    border.color: wsCloseCardM.containsMouse ? Theme.accent : Theme.borderHairline
+
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: "×"
+                                        color: Theme.textBone
+                                        font.family: Theme.fontUI
+                                        font.pixelSize: 12
+                                        renderType: Text.NativeRendering
+                                    }
+
+                                    MouseArea {
+                                        id: wsCloseCardM
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: ShellState.closeWorkspace(wsCol.wsId)
+                                    }
+                                }
+                            }
+
+                            // Card Footer Label
+                            RowLayout {
+                                Layout.fillWidth: true
+                                Text {
+                                    text: (wsCol.wsIdx < 10 ? "0" + wsCol.wsIdx : "" + wsCol.wsIdx) + "  " + wsCol.wsName
+                                    color: wsCol.isCurrent ? Theme.textBone : Theme.textSecondary
+                                    font.family: Theme.fontUI
+                                    font.pixelSize: 12
+                                    font.weight: wsCol.isCurrent ? Font.Medium : Font.Normal
+                                    renderType: Text.NativeRendering
+                                }
+                                Item { Layout.fillWidth: true }
+                                Text {
+                                    text: wsCol.isCurrent ? "Active" : (wsCol.wins.length + (wsCol.wins.length === 1 ? " win" : " wins"))
+                                    color: wsCol.isCurrent ? Theme.accent : Theme.textDim
+                                    font.family: Theme.fontMono
+                                    font.pixelSize: 10
+                                    renderType: Text.NativeRendering
+                                }
+                            }
+                        }
+                    }
+
+                    // Dedicated + New Workspace Card
+                    ColumnLayout {
+                        width: 248
+                        height: 236
                         spacing: 8
 
                         Rectangle {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             radius: Theme.panelRadius
-                            color: wsCardM.containsMouse ? Theme.bgTileAlt : Theme.bgPanelGlass
-                            border.width: wsCol.isCurrent ? 2 : 1
-                            border.color: wsCol.isCurrent ? Theme.accent : Theme.borderHairline
-                            clip: true
+                            color: addCardM.containsMouse ? Theme.bgTileAlt : Theme.bgPanelGlass
+                            border.width: 1
+                            border.color: addCardM.containsMouse ? Theme.accent : Theme.borderHairline
 
-                            // Live Hyprland Toplevel Previews inside Space
-                            ColumnLayout {
-                                anchors.fill: parent
-                                anchors.margins: 10
-                                spacing: 7
-                                visible: wsCol.wins.length > 0
-
-                                Repeater {
-                                    model: Math.min(2, wsCol.wins.length)
-                                    delegate: Rectangle {
-                                        id: winBox
-                                        required property int index
-                                        readonly property var win: wsCol.wins[index]
-                                        Layout.fillWidth: true
-                                        Layout.fillHeight: true
-                                        radius: 10
-                                        color: index === 0 ? "#13221C" : Theme.bgTile
-                                        border.width: 1
-                                        border.color: Theme.borderHairline
-
-                                        ColumnLayout {
-                                            anchors.fill: parent
-                                            anchors.margins: 10
-                                            spacing: 4
-
-                                            RowLayout {
-                                                spacing: 6
-                                                SvgIcon {
-                                                    name: (winBox.win.appClass || "").toLowerCase().includes("foot") ? "terminal" : "window"
-                                                    size: 12
-                                                    color: Theme.textSecondary
-                                                }
-                                                Text {
-                                                    Layout.fillWidth: true
-                                                    text: winBox.win.appClass
-                                                    color: Theme.textSecondary
-                                                    font.family: Theme.fontUI
-                                                    font.pixelSize: 11
-                                                    font.weight: Font.Medium
-                                                    elide: Text.ElideRight
-                                                    renderType: Text.NativeRendering
-                                                }
-                                            }
-
-                                            Rectangle { Layout.fillWidth: true; height: 1; color: Theme.borderHairline }
-
-                                            Text {
-                                                Layout.fillWidth: true
-                                                text: winBox.win.title || winBox.win.appClass || "Window"
-                                                color: Theme.textBone
-                                                font.family: Theme.fontUI
-                                                font.pixelSize: 11
-                                                font.weight: Font.Medium
-                                                wrapMode: Text.WordWrap
-                                                maximumLineCount: 2
-                                                elide: Text.ElideRight
-                                                renderType: Text.NativeRendering
-                                            }
-
-                                            Item { Layout.fillHeight: true }
-
-                                            Text {
-                                                text: (winBox.win.floating ? "Floating" : "Tiled") + (winBox.win.pid > 0 ? (" · " + winBox.win.pid) : "")
-                                                color: Theme.textDim
-                                                font.family: Theme.fontMono
-                                                font.pixelSize: 9
-                                                renderType: Text.NativeRendering
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-
-                            // Clean empty space state
                             ColumnLayout {
                                 anchors.centerIn: parent
-                                spacing: 4
-                                visible: wsCol.wins.length === 0
-                                SvgIcon {
+                                spacing: 6
+                                Text {
                                     Layout.alignment: Qt.AlignHCenter
-                                    name: "spaces"
-                                    size: 20
-                                    color: Theme.textDim
+                                    text: "+"
+                                    color: addCardM.containsMouse ? Theme.accent : Theme.textBone
+                                    font.family: Theme.fontUI
+                                    font.pixelSize: 28
+                                    font.weight: Font.Light
+                                    renderType: Text.NativeRendering
                                 }
                                 Text {
                                     Layout.alignment: Qt.AlignHCenter
-                                    text: wsCol.wsName + " is clear"
-                                    color: Theme.textMuted
+                                    text: "New Workspace"
+                                    color: addCardM.containsMouse ? Theme.textBone : Theme.textMuted
                                     font.family: Theme.fontUI
-                                    font.pixelSize: 11
+                                    font.pixelSize: 12
                                     renderType: Text.NativeRendering
                                 }
                             }
 
                             MouseArea {
-                                id: wsCardM
+                                id: addCardM
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: {
-                                    Hyprland.dispatch("hl.dsp.focus({ workspace = " + wsCol.wsId + " })");
+                                    ShellState.newWorkspace();
                                     ShellState.closeSpaces();
                                 }
                             }
                         }
 
-                        // Workspace Label Footer Row
                         RowLayout {
                             Layout.fillWidth: true
-                            Layout.leftMargin: 3
-                            Layout.rightMargin: 3
                             Text {
-                                text: wsCol.isCurrent ? ("0" + wsCol.wsId + " · Current") : ("0" + wsCol.wsId)
-                                color: wsCol.isCurrent ? Theme.accent : Theme.textMuted
-                                font.family: Theme.fontUI
-                                font.pixelSize: 11
-                                font.weight: wsCol.isCurrent ? Font.Medium : Font.Normal
-                                renderType: Text.NativeRendering
-                            }
-                            Item { Layout.fillWidth: true }
-                            Text {
-                                text: wsCol.wsName
-                                color: Theme.textBone
+                                text: "+  Add Desktop"
+                                color: Theme.textDim
                                 font.family: Theme.fontUI
                                 font.pixelSize: 12
-                                font.weight: Font.Medium
-                                renderType: Text.NativeRendering
-                            }
-                            Item { Layout.fillWidth: true }
-                            Text {
-                                text: "" + wsCol.wins.length
-                                color: Theme.textDim
-                                font.family: Theme.fontMono
-                                font.pixelSize: 10
                                 renderType: Text.NativeRendering
                             }
                         }
@@ -467,16 +559,17 @@ PanelWindow {
                                 visible: wPill.pickingMove
                                 spacing: 4
                                 Repeater {
-                                    model: [1, 2, 3, 4]
+                                    model: ShellState.workspaces
                                     Rectangle {
                                         id: destPill
-                                        required property int modelData
-                                        readonly property int targetWs: modelData
+                                        required property var modelData
+                                        readonly property int targetWs: modelData.id
+                                        readonly property int targetIdx: modelData.index
                                         width: 28; height: 28; radius: 14
                                         color: destM.containsMouse ? Theme.accent : Theme.bgTileAlt
                                         Text {
                                             anchors.centerIn: parent
-                                            text: destPill.targetWs
+                                            text: destPill.targetIdx
                                             color: destM.containsMouse ? Theme.textOnAccent : Theme.textBone
                                             font.family: Theme.fontMono
                                             font.pixelSize: 11
@@ -491,6 +584,7 @@ PanelWindow {
                                                 Hyprland.dispatch("hl.dsp.window.move({ workspace = " + destPill.targetWs + " })");
                                                 root.moveTargetWindowIdx = -1;
                                                 Hyprland.refreshToplevels();
+                                                ShellState.wsRefreshDebounce.restart();
                                             }
                                         }
                                     }
@@ -566,7 +660,7 @@ PanelWindow {
                         id: newWsRow
                         anchors.centerIn: parent
                         spacing: 6
-                        Text { text: "+  Space 04"; color: Theme.textBone; font.family: Theme.fontUI; font.pixelSize: 12 }
+                        Text { text: "+  New Workspace"; color: Theme.textBone; font.family: Theme.fontUI; font.pixelSize: 12 }
                     }
                     MouseArea {
                         id: newWsM
@@ -574,7 +668,7 @@ PanelWindow {
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
-                            Hyprland.dispatch("hl.dsp.focus({ workspace = 4 })");
+                            ShellState.newWorkspace();
                             ShellState.closeSpaces();
                         }
                     }
@@ -583,7 +677,7 @@ PanelWindow {
                 Item { Layout.fillWidth: true }
 
                 Text {
-                    text: "Super + 1–4 Switch   •   Super + Shift + 1–4 Move window"
+                    text: "Super + Ctrl + D New   •   1–9 Switch   •   Middle-click Close"
                     color: Theme.textDim
                     font.family: Theme.fontUI
                     font.pixelSize: 11

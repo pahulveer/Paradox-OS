@@ -23,12 +23,13 @@ Item {
         return "window";
     }
 
-    readonly property int activeWsId: Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 1
+    readonly property int activeWsId: ShellState.activeWorkspaceId
+    readonly property int activeWsIndex: ShellState.activeWorkspaceIndex
     readonly property string activeWsName: {
         const n = ShellState.workspaceNames[activeWsId];
-        return n ? n.toUpperCase() : "PERSONAL SPACE";
+        return n ? n.toUpperCase() : "FOCUS";
     }
-    readonly property string paddedWs: activeWsId < 10 ? ("0" + activeWsId) : ("" + activeWsId)
+    readonly property string paddedWs: activeWsIndex < 10 ? ("0" + activeWsIndex) : ("" + activeWsIndex)
 
     PwObjectTracker {
         objects: [Pipewire.defaultAudioSink]
@@ -420,27 +421,104 @@ Item {
         }
     }
 
-    // 2. Left Floating App & Workspace Dock Rail (Top layer above DesktopHome; cleared by gaps_out.left = 64)
+    // 2. Left Floating 3-Zone Smart Utility Dock + Emerging Fullscreen Circle
     PanelWindow {
         id: leftDock
         anchors {
             left: true
         }
-        margins {
-            left: 12
-        }
-        implicitWidth: 46
-        implicitHeight: dockCol.implicitHeight + 16
+        implicitWidth: collapsed ? 26 : 64
+        implicitHeight: collapsed ? 64 : dockPill.implicitHeight + 16
         exclusiveZone: 0
         color: "transparent"
         visible: !ShellState.playMode && !ShellState.locked
         WlrLayershell.namespace: "paradox:dock"
-        WlrLayershell.layer: WlrLayer.Top
+        WlrLayershell.layer: ShellState.anyWindowExpanded ? WlrLayer.Overlay : WlrLayer.Top
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
-        Rectangle {
+        property bool manualExpanded: false
+        readonly property bool collapsed: ShellState.anyWindowExpanded && !manualExpanded
+
+        Connections {
+            target: ShellState
+            function onAnyWindowExpandedChanged() {
+                if (!ShellState.anyWindowExpanded) leftDock.manualExpanded = false;
+            }
+            function onActiveWorkspaceIdChanged() {
+                leftDock.manualExpanded = false;
+            }
+        }
+
+        // COLLAPSED EMERGING CIRCLE (visible only when collapsed === true)
+        Item {
             anchors.fill: parent
-            radius: 23
+            visible: leftDock.collapsed
+
+            Rectangle {
+                width: 44
+                height: 44
+                radius: 22
+                anchors.verticalCenter: parent.verticalCenter
+                x: circleMouse.containsMouse ? -17 : -22
+                Behavior on x {
+                    NumberAnimation {
+                        duration: ShellState.reduceMotion ? 0 : 150
+                        easing.type: Easing.OutCubic
+                    }
+                }
+                color: Theme.bgDockGlass
+                border.width: 1
+                border.color: circleMouse.containsMouse ? Theme.accentCoral : Theme.borderHairline
+
+                Item {
+                    x: 22
+                    width: 22
+                    height: parent.height
+
+                    Text {
+                        anchors.centerIn: parent
+                        anchors.horizontalCenterOffset: -2
+                        text: "›"
+                        color: circleMouse.containsMouse ? Theme.accentCoral : Theme.textBone
+                        font.family: Theme.fontUI
+                        font.pixelSize: 16
+                        font.weight: Font.Medium
+                        renderType: Text.NativeRendering
+                    }
+
+                    Rectangle {
+                        width: 4
+                        height: 4
+                        radius: 2
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.horizontalCenterOffset: -2
+                        anchors.bottom: parent.bottom
+                        anchors.bottomMargin: 6
+                        color: Theme.accentCoral
+                    }
+                }
+            }
+
+            MouseArea {
+                id: circleMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                acceptedButtons: Qt.LeftButton
+                cursorShape: Qt.PointingHandCursor
+                onClicked: leftDock.manualExpanded = true
+            }
+        }
+
+        // EXPANDED 3-ZONE SMART UTILITY DOCK
+        Rectangle {
+            id: dockPill
+            visible: !leftDock.collapsed
+            x: 10
+            anchors.verticalCenter: parent.verticalCenter
+            width: 48
+            implicitHeight: dockCol.implicitHeight + 16
+            height: implicitHeight
+            radius: 18
             color: Theme.bgDockGlass
             border.width: 1
             border.color: Theme.borderHairline
@@ -448,116 +526,231 @@ Item {
             ColumnLayout {
                 id: dockCol
                 anchors.centerIn: parent
-                spacing: 10
+                spacing: 6
 
-                // Quick App & Surface Rail
+                // Zone 1 — Launcher CTA + 4 Pinned Smart Apps
+                Rectangle {
+                    Layout.alignment: Qt.AlignHCenter
+                    width: 34
+                    height: 34
+                    radius: 11
+                    color: (launcherBtnMouse.containsMouse && launcherBtnMouse.pressedButtons === Qt.NoButton) ? Theme.accentCoralDark : Theme.accentCoral
+                    Behavior on color { ColorAnimation { duration: Theme.animFast } }
+
+                    SvgIcon {
+                        anchors.centerIn: parent
+                        name: "paradox-grid"
+                        size: 16
+                        color: Theme.textOnCoral
+                    }
+
+                    MouseArea {
+                        id: launcherBtnMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            Quickshell.execDetached(["qs", "ipc", "call", "launcher", "toggle"]);
+                            if (ShellState.anyWindowExpanded) leftDock.manualExpanded = false;
+                        }
+                    }
+                }
+
                 Repeater {
                     model: [
-                        { id: "spaces", icon: "paradox-grid", primary: true },
-                        { id: "term",   icon: "terminal",     primary: false },
-                        { id: "files",  icon: "folder",       primary: false },
-                        { id: "web",    icon: "globe",        primary: false },
-                        { id: "ctrl",   icon: "sliders",      primary: false }
+                        { id: "term",  icon: "terminal", cls: "^foot$",                                   exec: "/usr/bin/foot" },
+                        { id: "files", icon: "folder",   cls: "org\\.gnome\\.Nautilus",               exec: "/usr/bin/nautilus" },
+                        { id: "web",   icon: "globe",    cls: "firefox",                                  exec: "/usr/bin/firefox" },
+                        { id: "code",  icon: "code",     cls: "^(code|Code|com\\.microsoft\\.VSCode)$", exec: "/usr/bin/code" }
                     ]
 
-                    delegate: Rectangle {
-                        id: dockBtn
+                    delegate: Item {
+                        id: appBtn
                         required property var modelData
-                        readonly property bool highlighted: modelData.primary || (modelData.id === "ctrl" && ShellState.controlOpen)
+                        readonly property bool isRunning: ShellState.hasMatchingWindow(modelData.cls)
                         Layout.alignment: Qt.AlignHCenter
-                        width: modelData.primary ? 32 : 30
-                        height: modelData.primary ? 32 : 30
-                        radius: width / 2
-                        color: modelData.primary
-                            ? (ShellState.spacesOpen ? Theme.accentCoral : Theme.accent)
-                            : (dockMouse.containsMouse || (modelData.id === "ctrl" && ShellState.controlOpen) ? Theme.bgTileHover : "transparent")
-                        Behavior on color { ColorAnimation { duration: Theme.animFast } }
+                        width: 40
+                        height: 32
 
-                        SvgIcon {
+                        // 3x12 vertical peach-terracotta running indicator on left edge
+                        Rectangle {
+                            visible: appBtn.isRunning
+                            anchors.left: parent.left
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 3
+                            height: 12
+                            radius: 1.5
+                            color: Theme.accentCoral
+                        }
+
+                        Rectangle {
                             anchors.centerIn: parent
-                            name: modelData.icon
-                            size: 16
-                            color: modelData.primary ? Theme.textOnAccent : (dockMouse.containsMouse ? Theme.textBone : Theme.textSecondary)
+                            width: 32
+                            height: 30
+                            radius: 10
+                            color: (appBtnMouse.containsMouse && appBtnMouse.pressedButtons === Qt.NoButton) ? Theme.bgTileHover : "transparent"
+                            Behavior on color { ColorAnimation { duration: Theme.animFast } }
+
+                            SvgIcon {
+                                anchors.centerIn: parent
+                                name: appBtn.modelData.icon
+                                size: 15
+                                color: (appBtnMouse.containsMouse && appBtnMouse.pressedButtons === Qt.NoButton) || appBtn.isRunning ? Theme.textBone : Theme.textSecondary
+                            }
                         }
 
                         MouseArea {
-                            id: dockMouse
+                            id: appBtnMouse
                             anchors.fill: parent
                             hoverEnabled: true
-                            acceptedButtons: Qt.LeftButton | Qt.RightButton
+                            acceptedButtons: Qt.LeftButton | Qt.MiddleButton
                             cursorShape: Qt.PointingHandCursor
                             onClicked: mouse => {
-                                if (modelData.id === "spaces") {
-                                    if (mouse.button === Qt.RightButton) ShellState.widgetsVisible = !ShellState.widgetsVisible;
-                                    else ShellState.toggleSpaces();
-                                } else if (modelData.id === "term") {
-                                    Quickshell.execDetached(["foot"]);
-                                } else if (modelData.id === "files") {
-                                    ShellState.toggleLauncher("files");
-                                } else if (modelData.id === "web") {
-                                    ShellState.toggleLauncher("apps");
-                                } else if (modelData.id === "ctrl") {
-                                    ShellState.toggleControl();
+                                if (mouse.button === Qt.MiddleButton) {
+                                    ShellState.launchApp(appBtn.modelData.exec);
+                                } else {
+                                    ShellState.launchOrFocus(appBtn.modelData.cls, appBtn.modelData.exec);
                                 }
+                                if (ShellState.anyWindowExpanded) leftDock.manualExpanded = false;
                             }
                         }
                     }
                 }
 
-                // Subtle separator
+                // Hairline divider (22px)
                 Rectangle {
                     Layout.alignment: Qt.AlignHCenter
-                    width: 20
+                    width: 22
                     height: 1
                     color: Theme.borderHairline
                 }
 
-                // Vertical Workspace Pills (Active Space glows as Terracotta Coral vertical pill)
-                ColumnLayout {
-                    Layout.alignment: Qt.AlignHCenter
-                    spacing: 6
+                // Zone 2 — One-Click Utility Tools (Screenshot, Clipboard, Color Picker)
+                Repeater {
+                    model: [
+                        { id: "shot", icon: "capture" },
+                        { id: "clip", icon: "clipboard" },
+                        { id: "pick", icon: "picker" }
+                    ]
 
-                    Repeater {
-                        model: 4
-                        delegate: Rectangle {
-                            id: wsPill
-                            required property int index
-                            readonly property int wsId: index + 1
-                            readonly property bool active: root.activeWsId === wsId
+                    delegate: Rectangle {
+                        id: utilBtn
+                        required property var modelData
+                        Layout.alignment: Qt.AlignHCenter
+                        width: 32
+                        height: 30
+                        radius: 10
+                        color: (utilMouse.containsMouse && utilMouse.pressedButtons === Qt.NoButton) ? Theme.bgTileHover : "transparent"
+                        Behavior on color { ColorAnimation { duration: Theme.animFast } }
 
-                            Layout.alignment: Qt.AlignHCenter
-                            width: 24
-                            height: 32
-                            radius: 12
-                            color: active
-                                ? Theme.accentCoral
-                                : (wsMouse.containsMouse ? Theme.bgTileHover : Theme.bgTile)
-                            transform: Scale {
-                                origin.x: 12
-                                origin.y: 16
-                                yScale: wsPill.active ? 1.0 : 0.6875
-                                Behavior on yScale { NumberAnimation { duration: Theme.animFast; easing.type: Easing.OutCubic } }
-                            }
-                            Behavior on color { ColorAnimation { duration: Theme.animFast } }
+                        SvgIcon {
+                            anchors.centerIn: parent
+                            name: utilBtn.modelData.icon
+                            size: 15
+                            color: (utilMouse.containsMouse && utilMouse.pressedButtons === Qt.NoButton) ? Theme.textBone : Theme.textSecondary
+                        }
 
-                            Text {
-                                anchors.centerIn: parent
-                                text: wsPill.wsId
-                                color: wsPill.active ? Theme.textOnCoral : Theme.textSecondary
-                                font.family: Theme.fontUI
-                                font.pixelSize: 10
-                                font.weight: wsPill.active ? Font.DemiBold : Font.Medium
-                                renderType: Text.NativeRendering
-                            }
-
-                            MouseArea {
-                                id: wsMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: Quickshell.execDetached(["hyprctl", "dispatch", "hl.dsp.focus({ workspace = " + wsPill.wsId + " })"])
+                        MouseArea {
+                            id: utilMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                if (utilBtn.modelData.id === "shot") {
+                                    Quickshell.execDetached(["/usr/bin/sh", "-c", "$HOME/.local/bin/paradox-shot region &"]);
+                                } else if (utilBtn.modelData.id === "clip") {
+                                    Quickshell.execDetached(["qs", "ipc", "call", "launcher", "toggleClipboard"]);
+                                } else if (utilBtn.modelData.id === "pick") {
+                                    Quickshell.execDetached(["/usr/bin/sh", "-c", "$HOME/.local/bin/paradox-pick &"]);
+                                }
+                                if (ShellState.anyWindowExpanded) leftDock.manualExpanded = false;
                             }
                         }
+                    }
+                }
+
+                // Hairline divider (22px)
+                Rectangle {
+                    Layout.alignment: Qt.AlignHCenter
+                    width: 22
+                    height: 1
+                    color: Theme.borderHairline
+                }
+
+                // Zone 3 — Quick OS Drawers (Spaces, Control Center, Collapse)
+                Repeater {
+                    model: [
+                        { id: "spaces", icon: "spaces" },
+                        { id: "ctrl",   icon: "sliders" }
+                    ]
+
+                    delegate: Rectangle {
+                        id: drawerBtn
+                        required property var modelData
+                        readonly property bool active: (modelData.id === "spaces" && ShellState.spacesOpen)
+                            || (modelData.id === "ctrl" && ShellState.controlOpen)
+                        Layout.alignment: Qt.AlignHCenter
+                        width: 32
+                        height: 30
+                        radius: 10
+                        color: active ? Theme.bgTileAlt : ((drawerMouse.containsMouse && drawerMouse.pressedButtons === Qt.NoButton) ? Theme.bgTileHover : "transparent")
+                        Behavior on color { ColorAnimation { duration: Theme.animFast } }
+
+                        SvgIcon {
+                            anchors.centerIn: parent
+                            name: drawerBtn.modelData.icon
+                            size: 15
+                            color: drawerBtn.active ? Theme.accentCoral : ((drawerMouse.containsMouse && drawerMouse.pressedButtons === Qt.NoButton) ? Theme.textBone : Theme.textSecondary)
+                        }
+
+                        MouseArea {
+                            id: drawerMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                if (drawerBtn.modelData.id === "spaces") {
+                                    ShellState.toggleSpaces();
+                                } else if (drawerBtn.modelData.id === "ctrl") {
+                                    ShellState.toggleControl();
+                                }
+                                if (ShellState.anyWindowExpanded) leftDock.manualExpanded = false;
+                            }
+                        }
+                    }
+                }
+
+                // Collapse button ‹ (visible ONLY when anyWindowExpanded && manualExpanded)
+                Rectangle {
+                    visible: ShellState.anyWindowExpanded && leftDock.manualExpanded
+                    Layout.alignment: Qt.AlignHCenter
+                    width: 32
+                    height: 24
+                    radius: 8
+                    color: collapseMouse.containsMouse ? Theme.bgTileHover : "transparent"
+                    border.width: 1
+                    border.color: collapseMouse.containsMouse ? Theme.accentCoral : Theme.borderHairline
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: "‹"
+                        color: collapseMouse.containsMouse ? Theme.accentCoral : Theme.textMuted
+                        font.family: Theme.fontUI
+                        font.pixelSize: 13
+                        font.weight: Font.Medium
+                        renderType: Text.NativeRendering
+                    }
+
+                    MouseArea {
+                        id: collapseMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: leftDock.manualExpanded = false
                     }
                 }
             }

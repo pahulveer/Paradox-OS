@@ -365,3 +365,16 @@ hl.window_rule({
     size = { 980, 660 },
     center = true,
 })
+
+-- Paradox OS Edge Drag SVGA3D Fix
+hl.config({
+    decoration = {
+        rounding_power = 2.0,
+    },
+    render = {
+        direct_scanout = 0,
+    },
+    input = {
+        follow_mouse = 1,
+    },
+})

@@ -40,7 +40,9 @@ PanelWindow {
     readonly property var sinkAudio: sink ? sink.audio : null
     readonly property int volPct: sinkAudio ? Math.round(sinkAudio.volume * 100) : 0
     readonly property bool isMuted: sinkAudio ? sinkAudio.muted : false
-    readonly property int curWsId: Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 1
+    readonly property int curWsId: ShellState.activeWorkspaceId
+    readonly property int curWsIdx: ShellState.activeWorkspaceIndex
+    readonly property int totalWs: Math.max(1, (ShellState.workspaces || []).length)
 
     readonly property real activeNormalizedValue: {
         const id = modes[activeIndex].id;
@@ -50,7 +52,7 @@ PanelWindow {
             if (p && p.length > 0) return Math.max(0.0, Math.min(1.0, p.position / p.length));
             return ShellState.mediaPlaying ? 0.5 : 0.0;
         }
-        if (id === "windows") return Math.max(0.0, Math.min(1.0, curWsId / 4.0));
+        if (id === "windows") return Math.max(0.0, Math.min(1.0, curWsIdx / totalWs));
         if (id === "display") return Math.max(0.0, Math.min(1.0, ShellState.brightnessVal / 100.0));
         if (id === "tools") return (toolSubIdx + 1) / 3.0;
         const wi = worlds.indexOf(ShellState.selectedWorld);
@@ -61,7 +63,7 @@ PanelWindow {
         const id = modes[activeIndex].id;
         if (id === "audio") return isMuted ? "Muted" : (volPct + "%");
         if (id === "media") return ShellState.mediaTitle;
-        if (id === "windows") return "Space 0" + curWsId + " · " + ShellState.minimizedWindows.length + " min";
+        if (id === "windows") return "WS " + curWsIdx + " / " + totalWs + " · " + ShellState.minimizedWindows.length + " min";
         if (id === "display") return ShellState.hasBacklight
             ? (ShellState.brightnessVal + "% · " + (ShellState.playMode ? "Calm" : "Focus"))
             : "No backlight (VM)";
@@ -96,8 +98,8 @@ PanelWindow {
         } else if (id === "media") {
             Quickshell.execDetached(["playerctl", step > 0 ? "next" : "previous"]);
         } else if (id === "windows") {
-            const nextWs = ((curWsId - 1 + (step > 0 ? 1 : 3)) % 4) + 1;
-            Hyprland.dispatch("workspace " + nextWs);
+            if (step > 0) ShellState.nextWorkspace();
+            else ShellState.prevWorkspace();
         } else if (id === "display") {
             if (!ShellState.hasBacklight) return;
             Quickshell.execDetached(["brightnessctl", "set", step > 0 ? "5%+" : "5%-"]);
