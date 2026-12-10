@@ -45,6 +45,8 @@ ln -sfn "$REPO/bin/paradox-theme-sync" "$HOME/.local/bin/paradox-theme-sync"
 PARADOX_THEME="${PARADOX_THEME:-dark}"
 "$REPO/bin/paradox-theme-sync" "$PARADOX_THEME" || true
 ln -sfn "$REPO/bin/paradox-winctl" "$HOME/.local/bin/paradox-winctl"
+ln -sfn "$REPO/bin/paradox-ws" "$HOME/.local/bin/paradox-ws"
+ln -sfn "$REPO/bin/paradox-appctl" "$HOME/.local/bin/paradox-appctl"
 
 # Keep repo immutable: qt6ct/qt5ct point to ~/.config/paradox/qt-active.conf managed by paradox-theme-sync
 

@@ -1,0 +1,133 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [ -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
+    export HYPRLAND_INSTANCE_SIGNATURE="$(ls -t "/run/user/$(id -u)/hypr/" 2>/dev/null | head -n1 || true)"
+fi
+
+python3 - "$@" << 'PY'
+import json, os, subprocess, sys
+
+STATE_PATH = os.path.expanduser("~/.config/paradox/workspaces.json")
+os.makedirs(os.path.dirname(STATE_PATH), exist_ok=True)
+
+def hypr_json(cmd):
+    try:
+        out = subprocess.check_output(["hyprctl", cmd, "-j"], text=True)
+        return json.loads(out)
+    except Exception:
+        return [] if cmd in ("workspaces", "clients") else {}
+
+def dispatch(expr):
+    subprocess.run(["hyprctl", "dispatch", expr], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+def load_saved():
+    try:
+        with open(STATE_PATH, "r") as f:
+            data = json.load(f)
+            if isinstance(data, list) and data:
+                return [int(x) for x in data if int(x) >= 1]
+    except Exception:
+        pass
+    return [1]
+
+def save_ids(ids):
+    seen, clean = set(), []
+    for x in ids:
+        ix = int(x)
+        if ix >= 1 and ix not in seen:
+            seen.add(ix)
+            clean.append(ix)
+    if not clean:
+        clean = [1]
+    with open(STATE_PATH, "w") as f:
+        json.dump(clean, f)
+    return clean
+
+def sync_state():
+    saved = load_saved()
+    live_ws = hypr_json("workspaces")
+    active = hypr_json("activeworkspace")
+    active_id = int(active.get("id", 1)) if isinstance(active, dict) else 1
+
+    live_counts = {}
+    for w in live_ws:
+        wid = int(w.get("id", 0))
+        if wid >= 1:
+            live_counts[wid] = int(w.get("windows", 0))
+            if wid not in saved:
+                saved.append(wid)
+
+    if active_id >= 1 and active_id not in saved:
+        saved.append(active_id)
+
+    saved = save_ids(saved)
+    return saved, active_id, live_counts
+
+cmd = sys.argv[1] if len(sys.argv) > 1 else "list"
+arg = sys.argv[2] if len(sys.argv) > 2 else ""
+
+saved, active_id, live_counts = sync_state()
+
+if cmd == "list":
+    result = [
+        {
+            "id": wid,
+            "index": i + 1,
+            "active": (wid == active_id),
+            "windows": live_counts.get(wid, 0),
+        }
+        for i, wid in enumerate(saved)
+    ]
+    print(json.dumps(result))
+
+elif cmd == "new":
+    new_id = max(saved) + 1
+    saved.append(new_id)
+    save_ids(saved)
+    dispatch(f"hl.dsp.focus({{ workspace = {new_id} }})")
+
+elif cmd == "switch":
+    target = int(arg)
+    if target >= 1:
+        if target not in saved:
+            saved.append(target)
+            save_ids(saved)
+        dispatch(f"hl.dsp.focus({{ workspace = {target} }})")
+
+elif cmd == "goto":
+    pos = int(arg) - 1
+    if 0 <= pos < len(saved):
+        dispatch(f"hl.dsp.focus({{ workspace = {saved[pos]} }})")
+
+elif cmd == "move-to":
+    pos = int(arg) - 1
+    if 0 <= pos < len(saved):
+        dispatch(f"hl.dsp.window.move({{ workspace = {saved[pos]} }})")
+
+elif cmd in ("next", "prev"):
+    if len(saved) > 1:
+        idx = saved.index(active_id) if active_id in saved else 0
+        step = 1 if cmd == "next" else -1
+        target = saved[(idx + step) % len(saved)]
+        dispatch(f"hl.dsp.focus({{ workspace = {target} }})")
+
+elif cmd == "close":
+    target = int(arg) if arg else active_id
+    if len(saved) <= 1 or target not in saved:
+        sys.exit(0)
+    idx = saved.index(target)
+    fallback = saved[idx - 1] if idx > 0 else saved[idx + 1]
+
+    clients = hypr_json("clients")
+    for c in clients:
+        if c.get("workspace", {}).get("id") == target:
+            addr = c.get("address", "")
+            if addr:
+                dispatch(f"hl.dsp.window.move({{ workspace = {fallback}, window = 'address:{addr}', follow = false }})")
+
+    saved.remove(target)
+    save_ids(saved)
+    if active_id == target:
+        dispatch(f"hl.dsp.focus({{ workspace = {fallback} }})")
+PY

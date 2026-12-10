@@ -236,6 +236,71 @@ Singleton {
         if (!execPath) return;
         Quickshell.execDetached(["/usr/bin/sh", "-c", execPath + " >/dev/null 2>&1 &"]);
     }
+
+    // --- Real App Manager Backend (paradox-appctl) ---
+    readonly property string appctlBin: Quickshell.env("HOME") + "/.local/bin/paradox-appctl"
+    property var pinnedApps: []
+
+    function normAppId(desktopId) {
+        const s = (desktopId || "").trim();
+        return s.endsWith(".desktop") ? s.slice(0, -8) : s;
+    }
+
+    function isPinned(desktopId) {
+        const aid = normAppId(desktopId);
+        if (!aid) return false;
+        const list = root.pinnedApps || [];
+        for (let i = 0; i < list.length; i++) {
+            if (list[i] && normAppId(list[i].id) === aid) return true;
+        }
+        return false;
+    }
+
+    function refreshPinnedApps() {
+        if (!pinsProc.running) pinsProc.running = true;
+    }
+
+    function pinApp(desktopId) {
+        const aid = normAppId(desktopId);
+        if (!aid) return;
+        pinMutateProc.running = false;
+        pinMutateProc.command = [root.appctlBin, "pin", aid];
+        pinMutateProc.running = true;
+    }
+
+    function unpinApp(desktopId) {
+        const aid = normAppId(desktopId);
+        if (!aid) return;
+        pinMutateProc.running = false;
+        pinMutateProc.command = [root.appctlBin, "unpin", aid];
+        pinMutateProc.running = true;
+    }
+
+    function movePinnedApp(desktopId, direction) {
+        const aid = normAppId(desktopId);
+        if (!aid) return;
+        pinMutateProc.running = false;
+        pinMutateProc.command = [root.appctlBin, "move-pin", aid, direction || "down"];
+        pinMutateProc.running = true;
+    }
+
+    function launchDesktopApp(desktopId) {
+        const aid = normAppId(desktopId);
+        if (!aid) return;
+        Quickshell.execDetached([root.appctlBin, "launch", aid]);
+    }
+
+    function openAppLocation(desktopId) {
+        const aid = normAppId(desktopId);
+        if (!aid) return;
+        Quickshell.execDetached([root.appctlBin, "open-location", aid]);
+    }
+
+    function uninstallDesktopApp(desktopId) {
+        const aid = normAppId(desktopId);
+        if (!aid) return;
+        Quickshell.execDetached([root.appctlBin, "uninstall", aid]);
+    }
     property var recentFiles: []
     property var clipboardItems: []
 
@@ -632,6 +697,7 @@ Singleton {
 
     Component.onCompleted: {
         refreshTelemetry();
+        refreshPinnedApps();
         refreshWorkspaces();
         refreshHyprland();
         refreshFiles();
@@ -784,6 +850,32 @@ Singleton {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    Process {
+        id: pinsProc
+        command: [root.appctlBin, "pins-list"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const arr = JSON.parse(this.text.trim() || "[]");
+                    if (Array.isArray(arr)) root.pinnedApps = arr;
+                } catch (e) {}
+            }
+        }
+    }
+
+    Process {
+        id: pinMutateProc
+        command: [root.appctlBin, "pins-list"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const arr = JSON.parse(this.text.trim() || "[]");
+                    if (Array.isArray(arr)) root.pinnedApps = arr;
+                } catch (e) {}
             }
         }
     }

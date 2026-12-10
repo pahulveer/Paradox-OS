@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Shapes
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Wayland
@@ -439,13 +440,20 @@ Item {
         property bool manualExpanded: false
         readonly property bool collapsed: ShellState.anyWindowExpanded && !manualExpanded
 
+        // Inline pin context menu state
+        property var pinMenuApp: null
+        property int pinMenuIndex: -1
+        property real pinMenuY: 220
+
         Connections {
             target: ShellState
             function onAnyWindowExpandedChanged() {
                 if (!ShellState.anyWindowExpanded) leftDock.manualExpanded = false;
+                leftDock.pinMenuApp = null;
             }
             function onActiveWorkspaceIdChanged() {
                 leftDock.manualExpanded = false;
+                leftDock.pinMenuApp = null;
             }
         }
 
@@ -528,20 +536,36 @@ Item {
                 anchors.centerIn: parent
                 spacing: 6
 
-                // Zone 1 — Launcher CTA + 4 Pinned Smart Apps
+                // Zone 1 Top: Refined Paradox Geometric Emblem Launcher Trigger
                 Rectangle {
                     Layout.alignment: Qt.AlignHCenter
                     width: 34
                     height: 34
-                    radius: 11
-                    color: (launcherBtnMouse.containsMouse && launcherBtnMouse.pressedButtons === Qt.NoButton) ? Theme.accentCoralDark : Theme.accentCoral
+                    radius: 10
+                    readonly property bool lit: (launcherBtnMouse.containsMouse && launcherBtnMouse.pressedButtons === Qt.NoButton) || ShellState.launcherOpen
+                    color: lit ? Theme.bgTileAlt : Theme.bgTile
+                    border.width: 1
+                    border.color: lit ? Theme.accent : Theme.borderHairline
                     Behavior on color { ColorAnimation { duration: Theme.animFast } }
+                    Behavior on border.color { ColorAnimation { duration: Theme.animFast } }
 
-                    SvgIcon {
+                    Shape {
                         anchors.centerIn: parent
-                        name: "paradox-grid"
-                        size: 16
-                        color: Theme.textOnCoral
+                        width: 18
+                        height: 18
+
+                        ShapePath {
+                            fillColor: "transparent"
+                            strokeColor: (launcherBtnMouse.containsMouse && launcherBtnMouse.pressedButtons === Qt.NoButton) || ShellState.launcherOpen
+                                ? Theme.accent
+                                : Theme.textBone
+                            strokeWidth: 1.6
+                            capStyle: ShapePath.RoundCap
+                            joinStyle: ShapePath.MiterJoin
+                            PathSvg {
+                                path: "M 9 1.5 L 16.5 9 L 9 16.5 L 1.5 9 Z M 5.5 12.5 L 12.5 5.5 M 9 5 L 13 9 L 9 13"
+                            }
+                        }
                     }
 
                     MouseArea {
@@ -551,68 +575,121 @@ Item {
                         acceptedButtons: Qt.LeftButton | Qt.MiddleButton
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
+                            leftDock.pinMenuApp = null;
                             Quickshell.execDetached(["qs", "ipc", "call", "launcher", "toggle"]);
                             if (ShellState.anyWindowExpanded) leftDock.manualExpanded = false;
                         }
                     }
                 }
 
-                Repeater {
-                    model: [
-                        { id: "term",  icon: "terminal", cls: "^foot$",                                   exec: "/usr/bin/foot" },
-                        { id: "files", icon: "folder",   cls: "org\\.gnome\\.Nautilus",               exec: "/usr/bin/nautilus" },
-                        { id: "web",   icon: "globe",    cls: "firefox",                                  exec: "/usr/bin/firefox" },
-                        { id: "code",  icon: "code",     cls: "^(code|Code|com\\.microsoft\\.VSCode)$", exec: "/usr/bin/code" }
-                    ]
+                // Dynamic Pinned Apps List (bound strictly to ShellState.pinnedApps)
+                Flickable {
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.preferredWidth: 42
+                    Layout.preferredHeight: Math.min(pinnedCol.implicitHeight, 252)
+                    width: 42
+                    height: Math.min(pinnedCol.implicitHeight, 252)
+                    contentWidth: width
+                    contentHeight: pinnedCol.implicitHeight
+                    clip: true
+                    boundsBehavior: Flickable.StopAtBounds
 
-                    delegate: Item {
-                        id: appBtn
-                        required property var modelData
-                        readonly property bool isRunning: ShellState.hasMatchingWindow(modelData.cls)
-                        Layout.alignment: Qt.AlignHCenter
-                        width: 40
-                        height: 32
+                    ColumnLayout {
+                        id: pinnedCol
+                        width: parent.width
+                        spacing: 4
 
-                        // 3x12 vertical peach-terracotta running indicator on left edge
-                        Rectangle {
-                            visible: appBtn.isRunning
-                            anchors.left: parent.left
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: 3
-                            height: 12
-                            radius: 1.5
-                            color: Theme.accentCoral
-                        }
+                        Repeater {
+                            model: ShellState.pinnedApps
 
-                        Rectangle {
-                            anchors.centerIn: parent
-                            width: 32
-                            height: 30
-                            radius: 10
-                            color: (appBtnMouse.containsMouse && appBtnMouse.pressedButtons === Qt.NoButton) ? Theme.bgTileHover : "transparent"
-                            Behavior on color { ColorAnimation { duration: Theme.animFast } }
-
-                            SvgIcon {
-                                anchors.centerIn: parent
-                                name: appBtn.modelData.icon
-                                size: 15
-                                color: (appBtnMouse.containsMouse && appBtnMouse.pressedButtons === Qt.NoButton) || appBtn.isRunning ? Theme.textBone : Theme.textSecondary
-                            }
-                        }
-
-                        MouseArea {
-                            id: appBtnMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            acceptedButtons: Qt.LeftButton | Qt.MiddleButton
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: mouse => {
-                                if (mouse.button === Qt.MiddleButton) {
-                                    ShellState.launchApp(appBtn.modelData.exec);
-                                } else {
-                                    ShellState.launchOrFocus(appBtn.modelData.cls, appBtn.modelData.exec);
+                            delegate: Item {
+                                id: appBtn
+                                required property var modelData
+                                required property int index
+                                readonly property string wmRegex: {
+                                    const w = (modelData.wmClass || modelData.id || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+                                    return w ? ("^(" + w + ")$") : "^$";
                                 }
-                                if (ShellState.anyWindowExpanded) leftDock.manualExpanded = false;
+                                readonly property bool isRunning: ShellState.hasMatchingWindow(wmRegex)
+                                readonly property string iconSrc: modelData.icon ? Quickshell.iconPath(modelData.icon, true) : ""
+
+                                Layout.alignment: Qt.AlignHCenter
+                                width: 40
+                                height: 32
+
+                                Rectangle {
+                                    anchors.centerIn: parent
+                                    width: 34
+                                    height: 30
+                                    radius: 10
+                                    color: (appBtnMouse.containsMouse && appBtnMouse.pressedButtons === Qt.NoButton)
+                                        ? Theme.bgTileHover
+                                        : (leftDock.pinMenuApp && leftDock.pinMenuApp.id === appBtn.modelData.id ? Theme.bgTileAlt : "transparent")
+                                    Behavior on color { ColorAnimation { duration: Theme.animFast } }
+
+                                    // Running indicator strictly INSIDE each app button
+                                    Rectangle {
+                                        visible: appBtn.isRunning
+                                        anchors.left: parent.left
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: 3
+                                        height: 12
+                                        radius: 1.5
+                                        color: Theme.accent
+                                    }
+
+                                    Image {
+                                        id: pinIconImg
+                                        anchors.centerIn: parent
+                                        width: 20
+                                        height: 20
+                                        sourceSize: Qt.size(40, 40)
+                                        smooth: true
+                                        mipmap: true
+                                        asynchronous: true
+                                        source: appBtn.iconSrc
+                                        visible: appBtn.iconSrc.length > 0 && status !== Image.Error
+                                    }
+
+                                    Text {
+                                        anchors.centerIn: parent
+                                        visible: !pinIconImg.visible
+                                        text: (appBtn.modelData.name || appBtn.modelData.id || "A").charAt(0).toUpperCase()
+                                        color: (appBtnMouse.containsMouse && appBtnMouse.pressedButtons === Qt.NoButton) || appBtn.isRunning
+                                            ? Theme.textBone
+                                            : Theme.textSecondary
+                                        font.family: Theme.fontUI
+                                        font.pixelSize: 13
+                                        font.weight: Font.DemiBold
+                                        renderType: Text.NativeRendering
+                                    }
+                                }
+
+                                MouseArea {
+                                    id: appBtnMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: mouse => {
+                                        if (mouse.button === Qt.RightButton) {
+                                            const pt = appBtn.mapToItem(null, 0, 0);
+                                            leftDock.pinMenuIndex = appBtn.index;
+                                            leftDock.pinMenuY = Math.max(58, Math.min(500, Math.round(pt.y + 190)));
+                                            leftDock.pinMenuApp = appBtn.modelData;
+                                            return;
+                                        }
+                                        leftDock.pinMenuApp = null;
+                                        if (mouse.button === Qt.MiddleButton) {
+                                            ShellState.launchDesktopApp(appBtn.modelData.id);
+                                        } else if (appBtn.isRunning) {
+                                            ShellState.launchOrFocus(appBtn.wmRegex, appBtn.modelData.exec);
+                                        } else {
+                                            ShellState.launchDesktopApp(appBtn.modelData.id);
+                                        }
+                                        if (ShellState.anyWindowExpanded) leftDock.manualExpanded = false;
+                                    }
+                                }
                             }
                         }
                     }
@@ -658,6 +735,7 @@ Item {
                             acceptedButtons: Qt.LeftButton | Qt.MiddleButton
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
+                                leftDock.pinMenuApp = null;
                                 if (utilBtn.modelData.id === "shot") {
                                     Quickshell.execDetached(["/usr/bin/sh", "-c", "$HOME/.local/bin/paradox-shot region &"]);
                                 } else if (utilBtn.modelData.id === "clip") {
@@ -712,6 +790,7 @@ Item {
                             acceptedButtons: Qt.LeftButton | Qt.MiddleButton
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
+                                leftDock.pinMenuApp = null;
                                 if (drawerBtn.modelData.id === "spaces") {
                                     ShellState.toggleSpaces();
                                 } else if (drawerBtn.modelData.id === "ctrl") {
@@ -750,7 +829,118 @@ Item {
                         hoverEnabled: true
                         acceptedButtons: Qt.LeftButton | Qt.MiddleButton
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: leftDock.manualExpanded = false
+                        onClicked: {
+                            leftDock.pinMenuApp = null;
+                            leftDock.manualExpanded = false;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Inline Sidebar Pin Right-Click Menu (5 real actions)
+    PanelWindow {
+        id: pinMenuWin
+        anchors { top: true; bottom: true; left: true; right: true }
+        color: "transparent"
+        exclusionMode: ExclusionMode.Ignore
+        visible: leftDock.pinMenuApp !== null && !ShellState.playMode && !ShellState.locked
+        WlrLayershell.namespace: "paradox:pin-menu"
+        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+
+        Item {
+            anchors.fill: parent
+            focus: pinMenuWin.visible
+            Keys.onEscapePressed: leftDock.pinMenuApp = null
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            onClicked: leftDock.pinMenuApp = null
+        }
+
+        Rectangle {
+            x: 66
+            y: Math.max(58, Math.min(pinMenuWin.height - height - 38, leftDock.pinMenuY))
+            width: 186
+            height: pinMenuCol.implicitHeight + 12
+            radius: Theme.cardRadius
+            color: Theme.bgPanelGlass
+            border.width: 1
+            border.color: Theme.borderSubtle
+
+            MouseArea { anchors.fill: parent }
+
+            ColumnLayout {
+                id: pinMenuCol
+                anchors.fill: parent
+                anchors.margins: 6
+                spacing: 2
+
+                Repeater {
+                    model: {
+                        const app = leftDock.pinMenuApp;
+                        if (!app) return [];
+                        const idx = leftDock.pinMenuIndex;
+                        const total = (ShellState.pinnedApps || []).length;
+                        return [
+                            { id: "new",  label: "Open new window",    enabled: true,             danger: false },
+                            { id: "up",   label: "Move up",            enabled: idx > 0,          danger: false },
+                            { id: "down", label: "Move down",          enabled: idx >= 0 && idx < total - 1, danger: false },
+                            { id: "loc",  label: "Open file location", enabled: true,             danger: false },
+                            { id: "unp",  label: "Unpin from sidebar", enabled: true,             danger: true }
+                        ];
+                    }
+
+                    delegate: Rectangle {
+                        id: pmRow
+                        required property var modelData
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 30
+                        radius: 8
+                        color: (pmMouse.containsMouse && modelData.enabled) ? Theme.bgTileHover : "transparent"
+
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.left: parent.left
+                            anchors.leftMargin: 10
+                            anchors.right: parent.right
+                            anchors.rightMargin: 10
+                            text: pmRow.modelData.label
+                            color: !pmRow.modelData.enabled
+                                ? Theme.textInactive
+                                : (pmRow.modelData.danger ? Theme.accentCoral : Theme.textBone)
+                            font.family: Theme.fontUI
+                            font.pixelSize: 12
+                            elide: Text.ElideRight
+                            renderType: Text.NativeRendering
+                        }
+
+                        MouseArea {
+                            id: pmMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            enabled: pmRow.modelData.enabled
+                            cursorShape: pmRow.modelData.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                            onClicked: {
+                                const app = leftDock.pinMenuApp;
+                                leftDock.pinMenuApp = null;
+                                if (!app) return;
+                                if (pmRow.modelData.id === "new") {
+                                    ShellState.launchDesktopApp(app.id);
+                                } else if (pmRow.modelData.id === "up") {
+                                    ShellState.movePinnedApp(app.id, "up");
+                                } else if (pmRow.modelData.id === "down") {
+                                    ShellState.movePinnedApp(app.id, "down");
+                                } else if (pmRow.modelData.id === "loc") {
+                                    ShellState.openAppLocation(app.id);
+                                } else if (pmRow.modelData.id === "unp") {
+                                    ShellState.unpinApp(app.id);
+                                }
+                            }
+                        }
                     }
                 }
             }

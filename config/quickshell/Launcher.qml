@@ -49,6 +49,27 @@ PanelWindow {
     property bool confirmWipe: false
     property string _pendingPreviewId: ""
     readonly property string paradoxClipBin: Quickshell.env("HOME") + "/.local/bin/paradox-clip"
+    property string rightPaneMode: "actions" // "actions" | "props" | "uninstall"
+    property var appPropsData: null
+    property var ctxApp: null
+    property real ctxMenuX: 0
+    property real ctxMenuY: 0
+
+    function fetchAppProps(appId, mode) {
+        if (!appId) return;
+        root.rightPaneMode = mode || "props";
+        root.appPropsData = null;
+        appPropsProc.running = false;
+        appPropsProc.command = [ShellState.appctlBin, "props", appId];
+        appPropsProc.running = true;
+    }
+
+    function openAppContextMenu(appItem, lx, ly) {
+        if (!appItem) return;
+        root.ctxApp = appItem;
+        root.ctxMenuX = Math.max(12, Math.min(card.width - 196, lx));
+        root.ctxMenuY = Math.max(54, Math.min(card.height - 178, ly));
+    }
 
     function openClipboardTab() {
         if (ShellState.locked) return;
@@ -102,11 +123,14 @@ PanelWindow {
 
     onSelectedItemChanged: {
         root.confirmWipe = false;
+        root.rightPaneMode = "actions";
         root.refreshClipPreview();
     }
 
     onActiveTabChanged: {
         root.confirmWipe = false;
+        root.ctxApp = null;
+        root.rightPaneMode = "actions";
         if (root.activeTab === "clipboard") {
             root.loadClipboard();
             root.refreshClipPreview();
@@ -182,6 +206,20 @@ PanelWindow {
     }
 
     Process {
+        id: appPropsProc
+        command: [ShellState.appctlBin, "props", ""]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    root.appPropsData = JSON.parse(this.text.trim() || "null");
+                } catch (e) {
+                    root.appPropsData = null;
+                }
+            }
+        }
+    }
+
+    Process {
         id: clipWipeProc
         command: [root.paradoxClipBin, "wipe"]
         onExited: {
@@ -221,6 +259,7 @@ PanelWindow {
                 if (q.length === 0 || nm.toLowerCase().includes(q) || gn.toLowerCase().includes(q) || cm.toLowerCase().includes(q)) {
                     out.push({
                         kind: "app",
+                        appId: ShellState.normAppId(app.id || nm),
                         title: nm,
                         subtitle: (gn.length > 0 ? gn + " · " : "") + (cm.length > 0 ? cm : "Application"),
                         categoryLabel: "Application",
@@ -338,6 +377,8 @@ PanelWindow {
                 searchInput.text = "";
                 root.selectedIndex = 0;
                 root.confirmWipe = false;
+                root.ctxApp = null;
+                root.rightPaneMode = "actions";
                 searchInput.forceActiveFocus();
                 if (root.activeTab === "clipboard") root.loadClipboard();
             }
@@ -420,7 +461,7 @@ PanelWindow {
                             clip: true
                             selectByMouse: true
 
-                            onTextChanged: root.selectedIndex = 0
+                            onTextChanged: { root.selectedIndex = 0; root.ctxApp = null; }
                             Keys.onUpPressed: root.moveSelection(-1)
                             Keys.onDownPressed: root.moveSelection(1)
                             Keys.onTabPressed: {
@@ -438,7 +479,11 @@ PanelWindow {
                             }
                             Keys.onReturnPressed: root.executePrimary(root.selectedItem)
                             Keys.onEnterPressed: root.executePrimary(root.selectedItem)
-                            Keys.onEscapePressed: ShellState.closeLauncher()
+                            Keys.onEscapePressed: {
+                                if (root.ctxApp !== null) root.ctxApp = null;
+                                else if (root.rightPaneMode !== "actions") root.rightPaneMode = "actions";
+                                else ShellState.closeLauncher();
+                            }
                         }
                     }
 
@@ -637,6 +682,37 @@ PanelWindow {
                             }
 
                             Rectangle {
+                                id: moreBtn
+                                visible: rowCard.modelData.kind === "app" && (rowMouse.containsMouse || moreMouse.containsMouse || rowCard.selected)
+                                Layout.preferredWidth: 24
+                                Layout.preferredHeight: 24
+                                radius: 6
+                                color: moreMouse.containsMouse
+                                    ? (rowCard.selected ? "#331D3029" : Theme.bgTileHover)
+                                    : "transparent"
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "⋯"
+                                    color: rowCard.selected ? Theme.textOnChalk : Theme.textSecondary
+                                    font.family: Theme.fontUI
+                                    font.pixelSize: 13
+                                    font.weight: Font.Bold
+                                    renderType: Text.NativeRendering
+                                }
+                                MouseArea {
+                                    id: moreMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        root.selectedIndex = rowCard.index;
+                                        const pt = moreBtn.mapToItem(card, 0, moreBtn.height + 4);
+                                        root.openAppContextMenu(rowCard.modelData, pt.x - 160, pt.y);
+                                    }
+                                }
+                            }
+
+                            Rectangle {
                                 visible: rowCard.selected
                                 Layout.preferredWidth: 22
                                 Layout.preferredHeight: 22
@@ -655,10 +731,21 @@ PanelWindow {
                         MouseArea {
                             id: rowMouse
                             anchors.fill: parent
+                            z: -1
                             hoverEnabled: true
+                            acceptedButtons: Qt.LeftButton | Qt.RightButton
                             cursorShape: Qt.PointingHandCursor
                             onEntered: root.selectedIndex = rowCard.index
-                            onClicked: root.executePrimary(rowCard.modelData)
+                            onClicked: mouse => {
+                                if (mouse.button === Qt.RightButton && rowCard.modelData.kind === "app") {
+                                    root.selectedIndex = rowCard.index;
+                                    const pt = rowCard.mapToItem(card, mouse.x, mouse.y);
+                                    root.openAppContextMenu(rowCard.modelData, pt.x, pt.y);
+                                } else {
+                                    root.ctxApp = null;
+                                    root.executePrimary(rowCard.modelData);
+                                }
+                            }
                         }
                     }
 
@@ -683,15 +770,16 @@ PanelWindow {
                     border.color: Theme.borderHairline
                     visible: root.selectedItem !== null
 
+                    // Standard Actions Pane
                     ColumnLayout {
                         anchors.fill: parent
-                        anchors.margins: 16
-                        spacing: 10
-                        visible: root.activeTab !== "clipboard"
+                        anchors.margins: 12
+                        spacing: 5
+                        visible: root.activeTab !== "clipboard" && root.rightPaneMode === "actions"
 
                         Rectangle {
-                            Layout.preferredWidth: 38
-                            Layout.preferredHeight: 38
+                            Layout.preferredWidth: 32
+                            Layout.preferredHeight: 32
                             radius: 10
                             color: Theme.accent
                             SvgIcon {
@@ -726,7 +814,7 @@ PanelWindow {
                         }
 
                         Text {
-                            Layout.topMargin: 8
+                            Layout.topMargin: 2
                             text: (root.activeTab === "actions" || (root.selectedItem && root.selectedItem.kind === "action")) ? "ACTION DETAILS" : "APP ACTIONS"
                             color: Theme.textDim
                             font.family: Theme.fontMono
@@ -737,8 +825,8 @@ PanelWindow {
 
                         Rectangle {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 36
-                            radius: 10
+                            Layout.preferredHeight: 30
+                            radius: 9
                             color: act1Mouse.containsMouse ? Theme.bgTileHover : Theme.bgTileAlt
                             border.width: 1
                             border.color: Theme.borderHairline
@@ -747,7 +835,7 @@ PanelWindow {
                                 anchors.leftMargin: 12
                                 anchors.rightMargin: 12
                                 Text {
-                                    text: root.selectedItem ? (root.selectedItem.act1 || "Open") : "Open"
+                                    text: root.selectedItem ? (root.selectedItem.kind === "app" ? "Open" : (root.selectedItem.act1 || "Open")) : "Open"
                                     color: Theme.textBone
                                     font.family: Theme.fontUI
                                     font.pixelSize: 12
@@ -767,8 +855,8 @@ PanelWindow {
 
                         Rectangle {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 36
-                            radius: 10
+                            Layout.preferredHeight: 30
+                            radius: 9
                             color: act2Mouse.containsMouse ? Theme.bgTileHover : Theme.bgTileAlt
                             border.width: 1
                             border.color: Theme.borderHairline
@@ -777,7 +865,9 @@ PanelWindow {
                                 anchors.leftMargin: 12
                                 anchors.rightMargin: 12
                                 Text {
-                                    text: root.selectedItem ? (root.selectedItem.act2 || "Options") : "Options"
+                                    text: (root.selectedItem && root.selectedItem.kind === "app")
+                                        ? (ShellState.isPinned(root.selectedItem.appId) ? "Unpin from sidebar" : "Pin to sidebar")
+                                        : (root.selectedItem ? (root.selectedItem.act2 || "Options") : "Options")
                                     color: Theme.textBone
                                     font.family: Theme.fontUI
                                     font.pixelSize: 12
@@ -791,11 +881,259 @@ PanelWindow {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: root.executeSecondary(root.selectedItem)
+                                onClicked: {
+                                    if (root.selectedItem && root.selectedItem.kind === "app") {
+                                        if (ShellState.isPinned(root.selectedItem.appId)) ShellState.unpinApp(root.selectedItem.appId);
+                                        else ShellState.pinApp(root.selectedItem.appId);
+                                    } else {
+                                        root.executeSecondary(root.selectedItem);
+                                    }
+                                }
+                            }
+                        }
+
+                        // Extra real app actions (Open file location, Properties, Uninstall)
+                        Rectangle {
+                            visible: !!(root.selectedItem && root.selectedItem.kind === "app")
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 28
+                            radius: 9
+                            color: actLocMouse.containsMouse ? Theme.bgTileHover : Theme.bgTileAlt
+                            border.width: 1
+                            border.color: Theme.borderHairline
+                            RowLayout {
+                                anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12
+                                Text { text: "Open file location"; color: Theme.textBone; font.family: Theme.fontUI; font.pixelSize: 12; renderType: Text.NativeRendering }
+                                Item { Layout.fillWidth: true }
+                                Text { text: "→"; color: Theme.textSecondary; font.pixelSize: 12 }
+                            }
+                            MouseArea {
+                                id: actLocMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                onClicked: { ShellState.openAppLocation(root.selectedItem.appId); ShellState.closeLauncher(); }
+                            }
+                        }
+
+                        Rectangle {
+                            visible: !!(root.selectedItem && root.selectedItem.kind === "app")
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 28
+                            radius: 9
+                            color: actPropsMouse.containsMouse ? Theme.bgTileHover : Theme.bgTileAlt
+                            border.width: 1
+                            border.color: Theme.borderHairline
+                            RowLayout {
+                                anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12
+                                Text { text: "Properties"; color: Theme.textBone; font.family: Theme.fontUI; font.pixelSize: 12; renderType: Text.NativeRendering }
+                                Item { Layout.fillWidth: true }
+                                Text { text: "→"; color: Theme.textSecondary; font.pixelSize: 12 }
+                            }
+                            MouseArea {
+                                id: actPropsMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                onClicked: root.fetchAppProps(root.selectedItem.appId, "props")
+                            }
+                        }
+
+                        Rectangle {
+                            visible: !!(root.selectedItem && root.selectedItem.kind === "app")
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 28
+                            radius: 9
+                            color: actUninstMouse.containsMouse ? Theme.bgTileHover : Theme.bgTileAlt
+                            border.width: 1
+                            border.color: Theme.borderHairline
+                            RowLayout {
+                                anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12
+                                Text { text: "Uninstall"; color: Theme.accentCoral; font.family: Theme.fontUI; font.pixelSize: 12; renderType: Text.NativeRendering }
+                                Item { Layout.fillWidth: true }
+                                Text { text: "→"; color: Theme.accentCoral; font.pixelSize: 12 }
+                            }
+                            MouseArea {
+                                id: actUninstMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                onClicked: root.fetchAppProps(root.selectedItem.appId, "uninstall")
                             }
                         }
 
                         Item { Layout.fillHeight: true }
+                    }
+
+                    // Real App Properties Pane
+                    ColumnLayout {
+                        anchors.fill: parent
+                        anchors.margins: 14
+                        spacing: 7
+                        visible: root.activeTab !== "clipboard" && root.rightPaneMode === "props"
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Text {
+                                text: "← Back"
+                                color: backPropMouse.containsMouse ? Theme.accent : Theme.textMuted
+                                font.family: Theme.fontUI; font.pixelSize: 11
+                                MouseArea { id: backPropMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.rightPaneMode = "actions" }
+                            }
+                            Item { Layout.fillWidth: true }
+                            Rectangle {
+                                visible: root.appPropsData !== null
+                                height: 18; width: srcTxt.implicitWidth + 10; radius: 5
+                                color: Theme.bgTileAlt; border.width: 1; border.color: Theme.borderHairline
+                                Text { id: srcTxt; anchors.centerIn: parent; text: root.appPropsData ? root.appPropsData.source : ""; color: Theme.accent; font.family: Theme.fontMono; font.pixelSize: 9 }
+                            }
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: root.appPropsData ? root.appPropsData.name : "Loading properties..."
+                            textFormat: Text.PlainText
+                            color: Theme.textBone; font.family: Theme.fontUI; font.pixelSize: 15; font.weight: Font.Medium
+                            elide: Text.ElideRight; renderType: Text.NativeRendering
+                        }
+
+                        Repeater {
+                            model: root.appPropsData ? [
+                                { k: "Package", v: root.appPropsData.package },
+                                { k: "Version", v: root.appPropsData.version },
+                                { k: "Size",    v: root.appPropsData.size },
+                                { k: "ID",      v: root.appPropsData.id },
+                                { k: "Binary",  v: root.appPropsData.binary || "—" },
+                                { k: "Desktop", v: root.appPropsData.desktopPath || "—" }
+                            ] : []
+                            delegate: ColumnLayout {
+                                required property var modelData
+                                Layout.fillWidth: true
+                                spacing: 1
+                                Text { text: modelData.k.toUpperCase(); color: Theme.textDim; font.family: Theme.fontMono; font.pixelSize: 9 }
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: modelData.v
+                                    textFormat: Text.PlainText
+                                    color: Theme.textSecondary; font.family: Theme.fontMono; font.pixelSize: 10
+                                    elide: Text.ElideMiddle; renderType: Text.NativeRendering
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            visible: root.appPropsData !== null
+                            Layout.fillWidth: true; Layout.preferredHeight: 28; radius: 8
+                            color: copyPathMouse.containsMouse ? Theme.bgTileHover : Theme.bgTileAlt
+                            border.width: 1; border.color: Theme.borderHairline
+                            Text { anchors.centerIn: parent; text: "Copy Path"; color: Theme.textBone; font.family: Theme.fontUI; font.pixelSize: 11 }
+                            MouseArea {
+                                id: copyPathMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    const tgt = root.appPropsData.binary || root.appPropsData.desktopPath || "";
+                                    if (tgt) Quickshell.execDetached(["wl-copy", tgt]);
+                                }
+                            }
+                        }
+
+                        Item { Layout.fillHeight: true }
+
+                        RowLayout {
+                            visible: root.appPropsData !== null
+                            Layout.fillWidth: true
+                            spacing: 6
+
+                            Rectangle {
+                                Layout.fillWidth: true; Layout.preferredHeight: 28; radius: 8
+                                color: pOpenM.containsMouse ? Theme.bgTileHover : Theme.bgTileAlt
+                                border.width: 1; border.color: Theme.borderHairline
+                                Text { anchors.centerIn: parent; text: "Folder"; color: Theme.textBone; font.family: Theme.fontUI; font.pixelSize: 11 }
+                                MouseArea { id: pOpenM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { ShellState.openAppLocation(root.appPropsData.id); ShellState.closeLauncher(); } }
+                            }
+
+                            Rectangle {
+                                Layout.fillWidth: true; Layout.preferredHeight: 28; radius: 8
+                                color: pPinM.containsMouse ? Theme.bgTileHover : Theme.bgTileAlt
+                                border.width: 1; border.color: Theme.borderHairline
+                                Text { anchors.centerIn: parent; text: ShellState.isPinned(root.appPropsData ? root.appPropsData.id : "") ? "Unpin" : "Pin"; color: Theme.textBone; font.family: Theme.fontUI; font.pixelSize: 11 }
+                                MouseArea {
+                                    id: pPinM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        if (ShellState.isPinned(root.appPropsData.id)) ShellState.unpinApp(root.appPropsData.id);
+                                        else ShellState.pinApp(root.appPropsData.id);
+                                    }
+                                }
+                            }
+
+                            Rectangle {
+                                Layout.fillWidth: true; Layout.preferredHeight: 28; radius: 8
+                                color: pUnM.containsMouse ? Theme.bgTileHover : Theme.bgTileAlt
+                                border.width: 1; border.color: Theme.borderHairline
+                                Text { anchors.centerIn: parent; text: "Uninstall"; color: Theme.accentCoral; font.family: Theme.fontUI; font.pixelSize: 11 }
+                                MouseArea { id: pUnM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.rightPaneMode = "uninstall" }
+                            }
+                        }
+                    }
+
+                    // Confirm Uninstall Pane
+                    ColumnLayout {
+                        anchors.fill: parent
+                        anchors.margins: 16
+                        spacing: 10
+                        visible: root.activeTab !== "clipboard" && root.rightPaneMode === "uninstall"
+
+                        Text {
+                            text: "UNINSTALL APPLICATION"
+                            color: Theme.accentCoral
+                            font.family: Theme.fontMono; font.pixelSize: 10; font.letterSpacing: 1.0
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            wrapMode: Text.WordWrap
+                            text: !root.appPropsData
+                                ? "Inspecting package..."
+                                : (!root.appPropsData.removable
+                                    ? (root.appPropsData.protectReason || "Protected package cannot be uninstalled.")
+                                    : ("Remove \"" + root.appPropsData.name + "\"?\nPackage: " + root.appPropsData.package + " (" + root.appPropsData.version + " · " + root.appPropsData.size + ")"))
+                            textFormat: Text.PlainText
+                            color: Theme.textBone
+                            font.family: Theme.fontUI; font.pixelSize: 12
+                            renderType: Text.NativeRendering
+                        }
+
+                        Item { Layout.fillHeight: true }
+
+                        RowLayout {
+                            visible: root.appPropsData !== null && !root.appPropsData.removable
+                            Layout.fillWidth: true
+                            Rectangle {
+                                Layout.fillWidth: true; Layout.preferredHeight: 32; radius: 10
+                                color: disM.containsMouse ? Theme.bgTileHover : Theme.bgTileAlt
+                                border.width: 1; border.color: Theme.borderHairline
+                                Text { anchors.centerIn: parent; text: "Dismiss"; color: Theme.textBone; font.family: Theme.fontUI; font.pixelSize: 12 }
+                                MouseArea { id: disM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.rightPaneMode = "actions" }
+                            }
+                        }
+
+                        RowLayout {
+                            visible: root.appPropsData !== null && !!root.appPropsData.removable
+                            Layout.fillWidth: true
+                            spacing: 8
+
+                            Rectangle {
+                                Layout.fillWidth: true; Layout.preferredHeight: 32; radius: 10
+                                color: cancelUnM.containsMouse ? Theme.bgTileHover : Theme.bgTileAlt
+                                border.width: 1; border.color: Theme.borderHairline
+                                Text { anchors.centerIn: parent; text: "Cancel"; color: Theme.textBone; font.family: Theme.fontUI; font.pixelSize: 12 }
+                                MouseArea { id: cancelUnM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.rightPaneMode = "actions" }
+                            }
+
+                            Rectangle {
+                                Layout.fillWidth: true; Layout.preferredHeight: 32; radius: 10
+                                color: doUnM.containsMouse ? Theme.accentCoralDark : Theme.accentCoral
+                                Text { anchors.centerIn: parent; text: "Uninstall"; color: Theme.textOnCoral; font.family: Theme.fontUI; font.pixelSize: 12; font.weight: Font.Medium }
+                                MouseArea {
+                                    id: doUnM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        const id = root.appPropsData.id;
+                                        ShellState.closeLauncher();
+                                        ShellState.uninstallDesktopApp(id);
+                                    }
+                                }
+                            }
+                        }
                     }
 
                     // Clipboard Preview & Actions Pane
@@ -991,6 +1329,101 @@ PanelWindow {
                         font.family: Theme.fontMono
                         font.pixelSize: 10
                         renderType: Text.NativeRendering
+                    }
+                }
+            }
+        }
+
+        // Click-outside dismiss for Launcher context menu
+        MouseArea {
+            anchors.fill: parent
+            z: 40
+            visible: root.ctxApp !== null
+            onClicked: root.ctxApp = null
+        }
+
+        // Windows 11-style App Context Menu
+        Rectangle {
+            id: appContextMenu
+            z: 50
+            visible: root.ctxApp !== null
+            x: root.ctxMenuX
+            y: root.ctxMenuY
+            width: 184
+            height: ctxCol.implicitHeight + 12
+            radius: Theme.cardRadius
+            color: Theme.bgPanel
+            border.width: 1
+            border.color: Theme.borderSubtle
+
+            MouseArea { anchors.fill: parent }
+
+            ColumnLayout {
+                id: ctxCol
+                anchors.fill: parent
+                anchors.margins: 6
+                spacing: 2
+
+                Repeater {
+                    model: {
+                        const a = root.ctxApp;
+                        if (!a) return [];
+                        const pinned = ShellState.isPinned(a.appId);
+                        return [
+                            { id: "open",  label: "Open",                                      danger: false },
+                            { id: "pin",   label: pinned ? "Unpin from sidebar" : "Pin to sidebar", danger: false },
+                            { id: "loc",   label: "Open file location",                        danger: false },
+                            { id: "props", label: "Properties",                                danger: false },
+                            { id: "un",    label: "Uninstall",                                 danger: true }
+                        ];
+                    }
+
+                    delegate: Rectangle {
+                        id: ctxRow
+                        required property var modelData
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 30
+                        radius: 8
+                        color: ctxRowM.containsMouse ? Theme.bgTileHover : "transparent"
+
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.left: parent.left
+                            anchors.leftMargin: 10
+                            anchors.right: parent.right
+                            anchors.rightMargin: 10
+                            text: ctxRow.modelData.label
+                            color: ctxRow.modelData.danger ? Theme.accentCoral : Theme.textBone
+                            font.family: Theme.fontUI
+                            font.pixelSize: 12
+                            elide: Text.ElideRight
+                            renderType: Text.NativeRendering
+                        }
+
+                        MouseArea {
+                            id: ctxRowM
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                const a = root.ctxApp;
+                                root.ctxApp = null;
+                                if (!a) return;
+                                if (ctxRow.modelData.id === "open") {
+                                    root.executePrimary(a);
+                                } else if (ctxRow.modelData.id === "pin") {
+                                    if (ShellState.isPinned(a.appId)) ShellState.unpinApp(a.appId);
+                                    else ShellState.pinApp(a.appId);
+                                } else if (ctxRow.modelData.id === "loc") {
+                                    ShellState.openAppLocation(a.appId);
+                                    ShellState.closeLauncher();
+                                } else if (ctxRow.modelData.id === "props") {
+                                    root.fetchAppProps(a.appId, "props");
+                                } else if (ctxRow.modelData.id === "un") {
+                                    root.fetchAppProps(a.appId, "uninstall");
+                                }
+                            }
+                        }
                     }
                 }
             }
