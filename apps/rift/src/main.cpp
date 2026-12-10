@@ -2,7 +2,6 @@
 
 #include <QCommandLineParser>
 #include <QDir>
-#include <QFile>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
@@ -11,9 +10,9 @@
 
 int main(int argc, char* argv[]) {
     QGuiApplication app(argc, argv);
-    app.setApplicationName("Paradox Files");
+    app.setApplicationName("Rift");
     app.setOrganizationName("Paradox-OS");
-    app.setDesktopFileName("paradox-files");
+    app.setDesktopFileName("rift");
     QQuickStyle::setStyle("Basic");
 
     QCommandLineParser parser;
@@ -36,8 +35,9 @@ int main(int argc, char* argv[]) {
     engine.rootContext()->setContextProperty("fileEngine", &fileEngine);
     engine.rootContext()->setContextProperty("fileModel", fileEngine.model());
 
-    const QString qmlPath = QDir::homePath() + "/Paradox-OS/apps/paradox-files/qml/Main.qml";
-    engine.load(QUrl::fromLocalFile(qmlPath));
+    const QString qmlDir = QDir::homePath() + "/Paradox-OS/apps/rift/qml";
+    engine.addImportPath(qmlDir);
+    engine.load(QUrl::fromLocalFile(qmlDir + "/Main.qml"));
     if (engine.rootObjects().isEmpty())
         return -1;
 

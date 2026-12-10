@@ -123,7 +123,7 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("udiskie --smart-tray")
 end)
 
-hl.bind("SUPER + E", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.local/bin/paradox-files"))
+hl.bind("SUPER + E", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.local/bin/rift"))
 hl.bind("SUPER + SHIFT + E", hl.dsp.exec_cmd("foot --app-id paradox-tui -e yazi"))
 hl.bind("SUPER + SHIFT + M", hl.dsp.exec_cmd("foot --app-id paradox-tui -e btop"))
 hl.bind("SUPER + SHIFT + S", hl.dsp.exec_cmd("paradox-shot region"))

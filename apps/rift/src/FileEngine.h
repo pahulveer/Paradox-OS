@@ -13,6 +13,7 @@ struct FileEntry {
     QString name;
     QString path;
     QString ext;
+    QString iconType;
     QString sizeText;
     QString modified;
     qint64 sizeBytes = 0;
@@ -28,6 +29,7 @@ public:
         NameRole = Qt::UserRole + 1,
         PathRole,
         ExtRole,
+        IconTypeRole,
         SizeTextRole,
         SizeBytesRole,
         ModifiedRole,
@@ -44,6 +46,9 @@ public:
 
     void setEntries(std::vector<FileEntry> entries);
     int indexOfPath(const QString& path) const;
+    QString pathAt(int row) const;
+    QString nameAt(int row) const;
+    bool isDirAt(int row) const;
 
 private:
     std::vector<FileEntry> m_entries;
@@ -53,7 +58,8 @@ class FileEngine : public QObject {
     Q_OBJECT
     Q_PROPERTY(QString currentPath READ currentPath NOTIFY currentPathChanged)
     Q_PROPERTY(QString filterText READ filterText WRITE setFilterText NOTIFY filterTextChanged)
-    Q_PROPERTY(bool showHidden READ showHidden WRITE setShowHidden NOTIFY showHiddenChanged)
+    Q_PROPERTY(bool showHidden READ showHidden NOTIFY showHiddenChanged)
+    Q_PROPERTY(bool authBusy READ authBusy NOTIFY authBusyChanged)
     Q_PROPERTY(bool isLight READ isLight NOTIFY themeChanged)
     Q_PROPERTY(bool canGoBack READ canGoBack NOTIFY historyChanged)
     Q_PROPERTY(bool canGoForward READ canGoForward NOTIFY historyChanged)
@@ -73,6 +79,7 @@ public:
     QString currentPath() const { return m_currentPath; }
     QString filterText() const { return m_filterText; }
     bool showHidden() const { return m_showHidden; }
+    bool authBusy() const { return m_authBusy; }
     bool isLight() const { return m_isLight; }
     bool canGoBack() const { return !m_backStack.isEmpty(); }
     bool canGoForward() const { return !m_forwardStack.isEmpty(); }
@@ -86,10 +93,12 @@ public:
     QVariantList drives() const;
 
     void setFilterText(const QString& text);
-    void setShowHidden(bool show);
     void setSelectedPath(const QString& path);
 
-    Q_INVOKABLE void navigate(const QString& path, bool recordHistory = true);
+    Q_INVOKABLE void requestUnlockHidden(const QString& password);
+    Q_INVOKABLE void lockHidden();
+
+    Q_INVOKABLE bool navigate(const QString& path, bool recordHistory = true);
     Q_INVOKABLE void navigateAndSelect(const QString& filePath);
     Q_INVOKABLE void goUp();
     Q_INVOKABLE void goBack();
@@ -108,12 +117,19 @@ public:
     Q_INVOKABLE bool renamePath(const QString& oldPath, const QString& newName);
     Q_INVOKABLE bool trashPath(const QString& path);
     Q_INVOKABLE QVariantMap inspectFile(const QString& path) const;
+
     Q_INVOKABLE int indexOfPath(const QString& path) const;
+    Q_INVOKABLE QString pathAt(int index) const;
+    Q_INVOKABLE QString nameAt(int index) const;
+    Q_INVOKABLE bool isDirAt(int index) const;
+    Q_INVOKABLE QString folderLabel(const QString& path) const;
 
 signals:
     void currentPathChanged();
     void filterTextChanged();
     void showHiddenChanged();
+    void authBusyChanged();
+    void unlockResult(bool success, const QString& message);
     void themeChanged();
     void historyChanged();
     void clipboardChanged();
@@ -129,6 +145,7 @@ private:
     void setStatus(const QString& msg);
     static QString formatSize(qint64 bytes);
     static bool isImageExt(const QString& ext);
+    static QString classifyIcon(bool isDir, const QString& ext);
 
     FileModel m_model;
     std::vector<FileEntry> m_allEntries;
@@ -144,5 +161,6 @@ private:
     QStringList m_clipPaths;
     bool m_clipCut = false;
     bool m_showHidden = false;
+    bool m_authBusy = false;
     bool m_isLight = false;
 };

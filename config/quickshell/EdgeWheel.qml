@@ -16,6 +16,7 @@ PanelWindow {
     property bool tuning: false
     property alias armed: root.tuning
     property int toolSubIdx: 0
+    property int riftVaultIndex: 0
     property real wheelAccum: 0
 
     // Motion budget: every animation honours the user's reduce-motion preference
@@ -29,11 +30,26 @@ PanelWindow {
         { id: "media",   num: "02", label: "MEDIA" },
         { id: "windows", num: "03", label: "WINDOWS" },
         { id: "display", num: "04", label: "DISPLAY" },
-        { id: "tools",   num: "05", label: "TOOLS" },
-        { id: "world",   num: "06", label: "WORLD" }
+        { id: "rift",    num: "05", label: "RIFT" },
+        { id: "tools",   num: "06", label: "TOOLS" },
+        { id: "world",   num: "07", label: "WORLD" }
     ]
 
     readonly property var toolNames: ["Screenshot", "Color Picker", "Clipboard"]
+    readonly property var riftVaults: [
+        { label: "HOME",       path: "~" },
+        { label: "PARADOX-OS", path: "~/Paradox-OS" },
+        { label: "PROJECTS",   path: "~/Projects" },
+        { label: "DOWNLOADS",  path: "~/Downloads" },
+        { label: "PICTURES",   path: "~/Pictures" }
+    ]
+
+    function launchRift(vaultPath) {
+        const target = vaultPath || "~";
+        ShellState.closeWheel();
+        root.tuning = false;
+        Quickshell.execDetached(["/usr/bin/sh", "-c", "$HOME/.local/bin/rift " + target + " >/dev/null 2>&1 &"]);
+    }
     readonly property var worlds: ["Moss", "Chronograph", "Sumi", "Vitreous", "Monolith"]
 
     readonly property var sink: Pipewire.defaultAudioSink
@@ -54,6 +70,7 @@ PanelWindow {
         }
         if (id === "windows") return Math.max(0.0, Math.min(1.0, curWsIdx / totalWs));
         if (id === "display") return Math.max(0.0, Math.min(1.0, ShellState.brightnessVal / 100.0));
+        if (id === "rift") return (riftVaultIndex + 1) / riftVaults.length;
         if (id === "tools") return (toolSubIdx + 1) / 3.0;
         const wi = worlds.indexOf(ShellState.selectedWorld);
         return ((wi >= 0 ? wi : 0) + 1) / 5.0;
@@ -67,17 +84,19 @@ PanelWindow {
         if (id === "display") return ShellState.hasBacklight
             ? (ShellState.brightnessVal + "% · " + (ShellState.playMode ? "Calm" : "Focus"))
             : "No backlight (VM)";
+        if (id === "rift") return riftVaults[riftVaultIndex].label;
         if (id === "tools") return toolNames[toolSubIdx];
         return ShellState.selectedWorld;
     }
 
     function activeHint() {
         const id = modes[activeIndex].id;
-        if (tuning) return "Scroll to adjust · Click to lock";
+        if (tuning) return id === "rift" ? "Scroll vault · Click to open" : "Scroll to adjust · Click to lock";
         if (id === "audio") return "Click to tune · Right-click mixer";
         if (id === "media") return "Click to tune · Right-click play";
         if (id === "windows") return "Click to tune · Right-click restore";
         if (id === "display") return "Click to tune · Right-click Calm";
+        if (id === "rift") return "Click to pick vault · Right-click open";
         if (id === "tools") return "Click to run · Right-click picker";
         return "Click to tune · Right-click cycle";
     }
@@ -104,6 +123,10 @@ PanelWindow {
             if (!ShellState.hasBacklight) return;
             Quickshell.execDetached(["brightnessctl", "set", step > 0 ? "5%+" : "5%-"]);
             ShellState.setBrightness(ShellState.brightnessVal + step * 5);
+        } else if (id === "rift") {
+            riftVaultIndex = (riftVaultIndex + step + riftVaults.length) % riftVaults.length;
+        } else if (id === "rift") {
+            launchRift(riftVaults[riftVaultIndex].path);
         } else if (id === "tools") {
             toolSubIdx = (toolSubIdx + (step > 0 ? 1 : 2)) % 3;
         } else if (id === "world") {
@@ -123,6 +146,10 @@ PanelWindow {
     function triggerPrimary() {
         const id = modes[activeIndex].id;
         if (id === "tools") executeTool(toolSubIdx);
+        else if (id === "rift") {
+            if (tuning) launchRift(riftVaults[riftVaultIndex].path);
+            else tuning = true;
+        }
         else tuning = !tuning;
     }
 
@@ -149,6 +176,7 @@ PanelWindow {
         const id = modes[activeIndex].id;
         if (id === "audio" && sinkAudio) sinkAudio.muted = !sinkAudio.muted;
         else if (id === "media") Quickshell.execDetached(["playerctl", "play-pause"]);
+        else if (id === "rift") launchRift("~");
     }
 
     anchors { top: true; bottom: true; left: true; right: true }
@@ -574,7 +602,9 @@ PanelWindow {
                         id: node
                         required property var modelData
                         required property int index
-                        readonly property int diff: ((index - root.activeIndex + 9) % 6) - 3
+                        readonly property int nModes: root.modes.length
+                        readonly property int halfN: Math.floor(nModes / 2)
+                        readonly property int diff: ((index - root.activeIndex + nModes + halfN) % nModes) - halfN
                         readonly property bool isSel: diff === 0
                         property real nodeDeg: diff * 26
                         Behavior on nodeDeg { NumberAnimation { duration: root.durMid; easing.type: Easing.OutBack } }
@@ -639,7 +669,7 @@ PanelWindow {
                             }
                         }
 
-                        opacity: Math.abs(diff) >= 3 ? 0.0 : 1.0
+                        opacity: Math.abs(diff) > halfN ? 0.0 : 1.0
                         Behavior on opacity { NumberAnimation { duration: root.durFast; easing.type: Easing.OutCubic } }
                     }
                 }

@@ -33,6 +33,7 @@ QVariant FileModel::data(const QModelIndex& index, int role) const {
         case NameRole:      return e.name;
         case PathRole:      return e.path;
         case ExtRole:       return e.ext;
+        case IconTypeRole:  return e.iconType;
         case SizeTextRole:  return e.sizeText;
         case SizeBytesRole: return e.sizeBytes;
         case ModifiedRole:  return e.modified;
@@ -48,6 +49,7 @@ QHash<int, QByteArray> FileModel::roleNames() const {
         { NameRole, "name" },
         { PathRole, "path" },
         { ExtRole, "ext" },
+        { IconTypeRole, "iconType" },
         { SizeTextRole, "sizeText" },
         { SizeBytesRole, "sizeBytes" },
         { ModifiedRole, "modified" },
@@ -65,10 +67,21 @@ void FileModel::setEntries(std::vector<FileEntry> entries) {
 
 int FileModel::indexOfPath(const QString& path) const {
     for (size_t i = 0; i < m_entries.size(); ++i) {
-        if (m_entries[i].path == path)
-            return static_cast<int>(i);
+        if (m_entries[i].path == path) return static_cast<int>(i);
     }
     return -1;
+}
+
+QString FileModel::pathAt(int row) const {
+    return (row >= 0 && row < static_cast<int>(m_entries.size())) ? m_entries[static_cast<size_t>(row)].path : QString();
+}
+
+QString FileModel::nameAt(int row) const {
+    return (row >= 0 && row < static_cast<int>(m_entries.size())) ? m_entries[static_cast<size_t>(row)].name : QString();
+}
+
+bool FileModel::isDirAt(int row) const {
+    return (row >= 0 && row < static_cast<int>(m_entries.size())) ? m_entries[static_cast<size_t>(row)].isDir : false;
 }
 
 FileEngine::FileEngine(QObject* parent) : QObject(parent) {
@@ -80,8 +93,7 @@ FileEngine::FileEngine(QObject* parent) : QObject(parent) {
     QDir().mkpath(stateDir);
     m_themeWatcher.addPath(stateDir);
     const QString modeFile = stateDir + "/theme-mode";
-    if (QFile::exists(modeFile))
-        m_themeWatcher.addPath(modeFile);
+    if (QFile::exists(modeFile)) m_themeWatcher.addPath(modeFile);
 
     auto recheckTheme = [this, modeFile]() {
         if (QFile::exists(modeFile) && !m_themeWatcher.files().contains(modeFile))
@@ -98,8 +110,7 @@ void FileEngine::syncTheme() {
     bool light = false;
     QFile f(QDir::homePath() + "/.config/paradox/theme-mode");
     if (f.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        const QString line = QString::fromUtf8(f.readLine()).trimmed().toLower();
-        light = line.contains("light");
+        light = QString::fromUtf8(f.readLine()).trimmed().toLower().contains("light");
     }
     if (light != m_isLight) {
         m_isLight = light;
@@ -124,6 +135,28 @@ bool FileEngine::isImageExt(const QString& ext) {
     return imgs.contains(ext.toLower());
 }
 
+QString FileEngine::classifyIcon(bool isDir, const QString& ext) {
+    if (isDir) return "folder";
+    const QString e = ext.toLower();
+    if (isImageExt(e)) return "image";
+    static const QSet<QString> vids = { "mp4", "mkv", "webm", "mov", "avi" };
+    static const QSet<QString> auds = { "mp3", "flac", "wav", "ogg", "m4a", "opus" };
+    static const QSet<QString> code = { "cpp", "cc", "c", "h", "hpp", "qml", "js", "ts", "tsx", "jsx", "py", "lua", "rs", "go", "html", "css", "java" };
+    static const QSet<QString> shs  = { "sh", "bash", "zsh", "fish" };
+    static const QSet<QString> cfgs = { "json", "toml", "yaml", "yml", "ini", "conf", "cfg", "xml", "desktop" };
+    static const QSet<QString> arcs = { "zip", "tar", "gz", "xz", "zst", "bz2", "7z", "rar", "rpm", "iso" };
+    static const QSet<QString> docs = { "md", "txt", "log", "csv", "rst" };
+    if (vids.contains(e)) return "video";
+    if (auds.contains(e)) return "audio";
+    if (code.contains(e)) return "code";
+    if (shs.contains(e))  return "script";
+    if (cfgs.contains(e)) return "config";
+    if (arcs.contains(e)) return "archive";
+    if (e == "pdf")       return "pdf";
+    if (docs.contains(e)) return "text";
+    return "file";
+}
+
 void FileEngine::setStatus(const QString& msg) {
     m_statusText = msg;
     emit statusTextChanged();
@@ -136,32 +169,74 @@ void FileEngine::setFilterText(const QString& text) {
     applyFilter();
 }
 
-void FileEngine::setShowHidden(bool show) {
-    if (m_showHidden == show) return;
-    m_showHidden = show;
-    emit showHiddenChanged();
-    loadDirectory();
-}
-
 void FileEngine::setSelectedPath(const QString& path) {
     if (m_selectedPath == path) return;
     m_selectedPath = path;
     emit selectedPathChanged();
 }
 
-void FileEngine::navigate(const QString& path, bool recordHistory) {
-    QString clean = path;
-    if (clean.startsWith("~"))
-        clean = QDir::homePath() + clean.mid(1);
+void FileEngine::requestUnlockHidden(const QString& password) {
+    if (m_authBusy) return;
+    if (password.isEmpty()) {
+        emit unlockResult(false, "Enter your account password");
+        return;
+    }
+    m_authBusy = true;
+    emit authBusyChanged();
+
+    auto* proc = new QProcess(this);
+    connect(proc, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished),
+            this, [this, proc](int exitCode, QProcess::ExitStatus status) {
+        m_authBusy = false;
+        emit authBusyChanged();
+        const bool ok = (status == QProcess::NormalExit && exitCode == 0);
+        QProcess::startDetached("/usr/bin/sudo", { "-k" });
+        proc->deleteLater();
+        if (ok) {
+            m_showHidden = true;
+            emit showHiddenChanged();
+            loadDirectory();
+            setStatus("Hidden files unlocked");
+            emit unlockResult(true, "");
+        } else {
+            emit unlockResult(false, "Incorrect password");
+        }
+    });
+
+    proc->start("/usr/bin/sudo", { "-k", "-S", "-p", "", "-v" });
+    if (!proc->waitForStarted(2000)) {
+        m_authBusy = false;
+        emit authBusyChanged();
+        proc->deleteLater();
+        emit unlockResult(false, "Authentication unavailable");
+        return;
+    }
+    proc->write((password + "\n").toUtf8());
+    proc->closeWriteChannel();
+}
+
+void FileEngine::lockHidden() {
+    if (!m_showHidden) return;
+    m_showHidden = false;
+    emit showHiddenChanged();
+    loadDirectory();
+    setStatus("Hidden files locked");
+}
+
+bool FileEngine::navigate(const QString& path, bool recordHistory) {
+    QString clean = path.trimmed();
+    if (clean == "~") clean = QDir::homePath();
+    else if (clean.startsWith("~/")) clean = QDir::homePath() + clean.mid(1);
+
     QFileInfo fi(clean);
     if (!fi.exists() || !fi.isDir()) {
-        setStatus("Directory not found: " + clean);
-        return;
+        setStatus("Path not found: " + clean);
+        return false;
     }
     const QString resolved = fi.canonicalFilePath().isEmpty() ? fi.absoluteFilePath() : fi.canonicalFilePath();
     if (resolved == m_currentPath) {
         loadDirectory();
-        return;
+        return true;
     }
     if (recordHistory && !m_currentPath.isEmpty()) {
         m_backStack.push_back(m_currentPath);
@@ -181,6 +256,7 @@ void FileEngine::navigate(const QString& path, bool recordHistory) {
     m_dirWatcher.addPath(m_currentPath);
 
     loadDirectory();
+    return true;
 }
 
 void FileEngine::navigateAndSelect(const QString& filePath) {
@@ -199,8 +275,7 @@ void FileEngine::navigateAndSelect(const QString& filePath) {
 
 void FileEngine::goUp() {
     QDir d(m_currentPath);
-    if (d.cdUp())
-        navigate(d.absolutePath());
+    if (d.cdUp()) navigate(d.absolutePath());
 }
 
 void FileEngine::goBack() {
@@ -240,11 +315,12 @@ void FileEngine::loadDirectory() {
         e.isDir = fi.isDir();
         e.isHidden = fi.isHidden() || e.name.startsWith('.');
         e.sizeBytes = e.isDir ? 0 : fi.size();
-        e.sizeText = e.isDir ? "DIR" : formatSize(e.sizeBytes);
+        e.sizeText = e.isDir ? "—" : formatSize(e.sizeBytes);
         e.modified = fi.lastModified().toString("dd MMM  HH:mm");
-        e.ext = e.isDir ? "DIR" : fi.suffix().toUpper();
-        if (e.ext.isEmpty()) e.ext = "FILE";
-        e.isImage = !e.isDir && isImageExt(fi.suffix());
+        const QString suf = fi.suffix();
+        e.ext = e.isDir ? "FOLDER" : (suf.isEmpty() ? "FILE" : suf.toUpper());
+        e.iconType = classifyIcon(e.isDir, suf);
+        e.isImage = !e.isDir && isImageExt(suf);
         out.push_back(std::move(e));
     }
 
@@ -282,7 +358,7 @@ QVariantList FileEngine::breadcrumbs() const {
     QString acc;
 
     if (m_currentPath == home || m_currentPath.startsWith(home + "/")) {
-        out.append(QVariantMap{ { "label", "~" }, { "path", home } });
+        out.append(QVariantMap{ { "label", "Home" }, { "path", home } });
         acc = home;
         rel = m_currentPath.mid(home.size());
     } else {
@@ -301,17 +377,19 @@ QVariantList FileEngine::breadcrumbs() const {
 QVariantList FileEngine::places() const {
     QVariantList out;
     const QString home = QDir::homePath();
-    const std::vector<std::pair<QString, QString>> defaults = {
-        { "Home", home },
-        { "Paradox-OS", home + "/Paradox-OS" },
-        { "Desktop", QStandardPaths::writableLocation(QStandardPaths::DesktopLocation) },
-        { "Downloads", QStandardPaths::writableLocation(QStandardPaths::DownloadLocation) },
-        { "Documents", QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) },
-        { "Pictures", QStandardPaths::writableLocation(QStandardPaths::PicturesLocation) },
+    struct PlaceDef { QString label; QString path; QString icon; };
+    const std::vector<PlaceDef> defaults = {
+        { "Home", home, "home" },
+        { "Paradox-OS", home + "/Paradox-OS", "code" },
+        { "Projects", home + "/Projects", "folder" },
+        { "Desktop", QStandardPaths::writableLocation(QStandardPaths::DesktopLocation), "folder" },
+        { "Downloads", QStandardPaths::writableLocation(QStandardPaths::DownloadLocation), "archive" },
+        { "Documents", QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation), "text" },
+        { "Pictures", QStandardPaths::writableLocation(QStandardPaths::PicturesLocation), "image" },
     };
-    for (const auto& [label, path] : defaults) {
-        if (!path.isEmpty() && QDir(path).exists())
-            out.append(QVariantMap{ { "label", label }, { "path", path } });
+    for (const auto& p : defaults) {
+        if (!p.path.isEmpty() && QDir(p.path).exists())
+            out.append(QVariantMap{ { "label", p.label }, { "path", p.path }, { "icon", p.icon } });
     }
     return out;
 }
@@ -319,17 +397,22 @@ QVariantList FileEngine::places() const {
 QVariantList FileEngine::drives() const {
     QVariantList out;
     static const QSet<QString> ignoredFs = {
-        "tmpfs", "devtmpfs", "proc", "sysfs", "cgroup2", "overlay", "squashfs", "efivarfs", "autofs", "fuse.portal"
+        "tmpfs", "devtmpfs", "proc", "sysfs", "cgroup2", "overlay", "squashfs",
+        "efivarfs", "autofs", "fuse.portal", "iso9660", "udf"
     };
-    QSet<QString> seenRoots;
+    QSet<QString> seenDevices;
     for (const QStorageInfo& vol : QStorageInfo::mountedVolumes()) {
         if (!vol.isValid() || !vol.isReady() || vol.bytesTotal() <= 0) continue;
         const QString fsType = QString::fromUtf8(vol.fileSystemType());
+        const QString dev = QString::fromUtf8(vol.device());
         const QString root = vol.rootPath();
-        if (ignoredFs.contains(fsType) || seenRoots.contains(root)) continue;
+        if (ignoredFs.contains(fsType)) continue;
+        if (dev.startsWith("/dev/sr") || dev.startsWith("/dev/loop")) continue;
         if (root.startsWith("/boot") || root.startsWith("/sys") || root.startsWith("/proc") || root.startsWith("/run/user"))
             continue;
-        seenRoots.insert(root);
+        if (seenDevices.contains(dev)) continue;
+        seenDevices.insert(dev);
+
         const double totalGb = static_cast<double>(vol.bytesTotal()) / (1024.0 * 1024.0 * 1024.0);
         const double usedGb = static_cast<double>(vol.bytesTotal() - vol.bytesAvailable()) / (1024.0 * 1024.0 * 1024.0);
         const double ratio = vol.bytesTotal() > 0 ? usedGb / totalGb : 0.0;
@@ -367,9 +450,8 @@ void FileEngine::openInCode(const QString& path) {
 }
 
 void FileEngine::copyTextToClipboard(const QString& text) {
-    if (auto* cb = QGuiApplication::clipboard())
-        cb->setText(text);
-    setStatus("Copied path to clipboard");
+    if (auto* cb = QGuiApplication::clipboard()) cb->setText(text);
+    setStatus("Path copied");
 }
 
 void FileEngine::copyFile(const QString& path, bool cut) {
@@ -388,30 +470,24 @@ void FileEngine::copyFile(const QString& path, bool cut) {
 
 void FileEngine::pasteHere() {
     if (m_clipPaths.isEmpty()) return;
-    int movedOrCopied = 0;
+    int count = 0;
     for (const QString& srcQ : m_clipPaths) {
         fs::path src(srcQ.toStdString());
         if (!fs::exists(src)) continue;
         fs::path destDir(m_currentPath.toStdString());
-        fs::path stem = src.stem();
-        fs::path ext = src.extension();
-        fs::path dest = destDir / src.filename();
-
-        // Prevent pasting a directory inside itself
         if (fs::is_directory(src)) {
-            const std::string srcStr = fs::weakly_canonical(src).string();
-            const std::string dstStr = fs::weakly_canonical(destDir).string();
-            if (dstStr == srcStr || dstStr.rfind(srcStr + "/", 0) == 0) {
+            const std::string s = fs::weakly_canonical(src).string();
+            const std::string d = fs::weakly_canonical(destDir).string();
+            if (d == s || d.rfind(s + "/", 0) == 0) {
                 setStatus("Cannot paste folder inside itself");
                 continue;
             }
         }
-
+        fs::path dest = destDir / src.filename();
         int n = 1;
         while (fs::exists(dest)) {
-            dest = destDir / (stem.string() + " (" + std::to_string(n++) + ")" + ext.string());
+            dest = destDir / (src.stem().string() + " (" + std::to_string(n++) + ")" + src.extension().string());
         }
-
         std::error_code ec;
         if (m_clipCut) {
             fs::rename(src, dest, ec);
@@ -423,15 +499,15 @@ void FileEngine::pasteHere() {
         } else {
             fs::copy(src, dest, fs::copy_options::recursive, ec);
         }
-        if (!ec) ++movedOrCopied;
+        if (!ec) ++count;
     }
-    if (m_clipCut && movedOrCopied > 0) {
+    if (m_clipCut && count > 0) {
         m_clipPaths.clear();
         m_clipCut = false;
         emit clipboardChanged();
     }
     loadDirectory();
-    setStatus(movedOrCopied > 0 ? "Paste complete" : "Paste failed");
+    setStatus(count > 0 ? "Paste complete" : "Paste failed");
 }
 
 bool FileEngine::createFolder(const QString& name) {
@@ -503,7 +579,9 @@ QVariantMap FileEngine::inspectFile(const QString& path) const {
     m["name"] = fi.fileName();
     m["path"] = fi.absoluteFilePath();
     m["isDir"] = fi.isDir();
-    m["ext"] = fi.isDir() ? "FOLDER" : (fi.suffix().isEmpty() ? "FILE" : fi.suffix().toUpper());
+    const QString suf = fi.suffix();
+    m["ext"] = fi.isDir() ? "FOLDER" : (suf.isEmpty() ? "FILE" : suf.toUpper());
+    m["iconType"] = classifyIcon(fi.isDir(), suf);
     m["modified"] = fi.lastModified().toString("dd MMM yyyy  HH:mm");
 
     auto p = fi.permissions();
@@ -528,7 +606,7 @@ QVariantMap FileEngine::inspectFile(const QString& path) const {
     }
 
     m["sizeText"] = formatSize(fi.size());
-    const bool img = isImageExt(fi.suffix());
+    const bool img = isImageExt(suf);
     m["isImage"] = img;
     if (img) {
         QImageReader reader(path);
@@ -539,7 +617,6 @@ QVariantMap FileEngine::inspectFile(const QString& path) const {
         return m;
     }
 
-    // Safe 4 KB text/code preview (skip binary files containing NUL bytes)
     QFile f(path);
     if (fi.size() > 0 && fi.size() < 2 * 1024 * 1024 && f.open(QIODevice::ReadOnly)) {
         const QByteArray sample = f.read(4096);
@@ -553,6 +630,13 @@ QVariantMap FileEngine::inspectFile(const QString& path) const {
     return m;
 }
 
-int FileEngine::indexOfPath(const QString& path) const {
-    return m_model.indexOfPath(path);
+int FileEngine::indexOfPath(const QString& path) const { return m_model.indexOfPath(path); }
+QString FileEngine::pathAt(int index) const { return m_model.pathAt(index); }
+QString FileEngine::nameAt(int index) const { return m_model.nameAt(index); }
+bool FileEngine::isDirAt(int index) const { return m_model.isDirAt(index); }
+
+QString FileEngine::folderLabel(const QString& path) const {
+    if (path == QDir::homePath()) return "Home";
+    if (path == "/") return "/";
+    return QFileInfo(path).fileName();
 }

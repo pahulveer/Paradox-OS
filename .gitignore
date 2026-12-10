@@ -8,3 +8,4 @@ config/quickshell/state.json
 config/gtk-*/active.css
 config/firefox/chrome/active-chrome.css
 apps/paradox-files/build/
+apps/rift/build/
