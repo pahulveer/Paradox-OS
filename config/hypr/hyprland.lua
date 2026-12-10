@@ -389,3 +389,23 @@ hl.window_rule({
     size = { 920, 560 },
     center = true,
 })
+
+
+-- Paradox OS Core System Daemons (Polkit Agent & USB Automounter)
+hl.on("hyprland.start", function()
+    hl.exec_cmd("sh -c 'for a in /usr/libexec/kf6/polkit-kde-authentication-agent-1 /usr/libexec/polkit-kde-authentication-agent-1 /usr/libexec/hyprpolkitagent; do [ -x \"$a\" ] && exec \"$a\"; done'")
+    hl.exec_cmd("udiskie --automount --notify --no-tray")
+end)
+
+-- Paradox OS Pulse Task Manager
+hl.window_rule({
+    name = "paradox-pulse-window",
+    match = { class = "^(pulse|Pulse)$" },
+    float = true,
+    decorate = true,
+    ["hyprbars:no_bar"] = false,
+    size = { 940, 580 },
+    center = true,
+})
+hl.bind("CTRL + SHIFT + Escape", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.local/bin/pulse"))
+hl.bind("SUPER + SHIFT + M", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.local/bin/pulse"))

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Pulse
+Comment=Paradox OS System Monitor & Task Manager
+Exec=/home/creberus/.local/bin/pulse
+Icon=utilities-system-monitor
+Terminal=false
+Type=Application
+Categories=System;Monitor;
+StartupWMClass=pulse
