@@ -883,6 +883,24 @@ ApplicationWindow {
                                 Row {
                                     anchors.centerIn: parent; spacing: 12
                                     Repeater {
+                                        model: nexusEngine.monitors
+                                        delegate: PxBox {
+                                            required property var modelData
+                                            required property int index
+                                            width: 156; height: 84; radius: 9
+                                            color: bg; borderColor: accent; borderWidth: 1.5
+                                            Column {
+                                                anchors.centerIn: parent; spacing: 2
+                                                Text { anchors.horizontalCenter: parent.horizontalCenter; text: (index + 1) + "  \u00B7  " + modelData.name; font.family: "Manrope"; font.pixelSize: 13; font.bold: true; color: fg }
+                                                Text { anchors.horizontalCenter: parent.horizontalCenter; text: modelData.width + " \u00D7 " + modelData.height; font.family: "JetBrains Mono"; font.pixelSize: 10; color: accent }
+                                                Text { anchors.horizontalCenter: parent.horizontalCenter; text: modelData.refresh + "  \u00B7  " + modelData.scale + "x"; font.family: "JetBrains Mono"; font.pixelSize: 10; color: muted }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            Repeater {
                             model: nexusEngine.monitors
                             delegate: PxBox {
                                 id: monCard
