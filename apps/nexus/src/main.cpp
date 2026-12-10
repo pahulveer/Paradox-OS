@@ -18,7 +18,7 @@ int main(int argc, char* argv[]) {
 
     QCommandLineParser parser;
     parser.addHelpOption();
-    QCommandLineOption pageOpt("page", "Initial page (network|bluetooth|audio|display|power|system)", "name", "network");
+    QCommandLineOption pageOpt("page", "Initial page (system|bluetooth|network|personalization|audio|display|input|power|privacy)", "name", "system");
     parser.addOption(pageOpt);
     parser.process(app);
 

@@ -259,3 +259,11 @@ dofile(os.getenv("HOME") .. "/Paradox-OS/config/hypr/window-system.lua")
 
 -- Paradox OS Nexus Hub
 hl.bind("SUPER + I", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.local/bin/nexus"))
+
+-- Persist Nexus Mouse, Keyboard & Geometry Overrides
+local NEXUS_OVR = os.getenv("HOME") .. "/.config/paradox/nexus-overrides.lua"
+local nf = io.open(NEXUS_OVR, "r")
+if nf then
+    nf:close()
+    dofile(NEXUS_OVR)
+end
