@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Echo
+Comment=Paradox OS Audio & Video Player
+Exec=/home/creberus/.local/bin/echo %F
+Icon=multimedia-player
+Terminal=false
+Type=Application
+Categories=AudioVideo;Player;
+MimeType=video/mp4;video/x-matroska;video/webm;audio/mpeg;audio/flac;audio/ogg;audio/wav;
+StartupWMClass=echo

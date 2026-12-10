@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Scribe
+Comment=Paradox OS Text & Markdown Editor
+Exec=/home/creberus/.local/bin/scribe %F
+Icon=accessories-text-editor
+Terminal=false
+Type=Application
+Categories=Utility;TextEditor;
+MimeType=text/plain;text/markdown;
+StartupWMClass=scribe

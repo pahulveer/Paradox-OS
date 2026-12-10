@@ -12,3 +12,8 @@ apps/rift/build/
 apps/pulse/build/
 apps/vault/build/
 apps/nexus/build/
+apps/aether/build/
+apps/scribe/build/
+apps/prism/build/
+apps/folio/build/
+apps/echo/build/
