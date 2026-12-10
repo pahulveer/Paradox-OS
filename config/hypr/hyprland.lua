@@ -183,125 +183,6 @@ hl.bind("SUPER + Escape", hl.dsp.exec_cmd(PARADOX_BIN .. "/paradox-winctl unfull
 hl.bind("SUPER + Q", hl.dsp.window.close())
 
 
--- Paradox OS Windows 11 Window Mode & Hyprbars (Moss-Dark / Chalk-Light Sync)
-local HOME = os.getenv("HOME")
-local WINCTL = HOME .. "/.local/bin/paradox-winctl"
-
--- Auto-load hyprbars on boot (supports both direct .so build and hyprpm)
-hl.on("hyprland.start", function()
-    hl.exec_cmd("sh -c 'if [ -f \"$HOME/.local/lib/hyprland/hyprbars.so\" ]; then hyprctl plugin load \"$HOME/.local/lib/hyprland/hyprbars.so\"; else hyprpm reload; fi; hyprctl reload'")
-end)
-
-local function paradox_is_light()
-    local f = io.open(HOME .. "/.config/paradox/theme-mode", "r")
-    if not f then return false end
-    local line = f:read("*l") or ""
-    f:close()
-    return line:match("light") ~= nil
-end
-
-local p = paradox_is_light() and {
-    bar_bg          = "rgb(e8e5dc)",
-    bar_fg          = "rgb(141917)",
-    border_active   = "rgb(35634e)",
-    border_inactive = "rgb(ccc7ba)",
-    close_bg        = "rgb(b34c3b)",
-    close_fg        = "rgb(f3f1eb)",
-    max_bg          = "rgb(35634e)",
-    max_fg          = "rgb(f3f1eb)",
-    min_bg          = "rgb(d6d1c4)",
-    min_fg          = "rgb(141917)",
-} or {
-    bar_bg          = "rgb(151c19)",
-    bar_fg          = "rgb(eceae4)",
-    border_active   = "rgb(8fb89f)",
-    border_inactive = "rgb(25302b)",
-    close_bg        = "rgb(d47a6a)",
-    close_fg        = "rgb(0f1412)",
-    max_bg          = "rgb(8fb89f)",
-    max_fg          = "rgb(0f1412)",
-    min_bg          = "rgb(25302b)",
-    min_fg          = "rgb(eceae4)",
-}
-
--- Windows 11 floating-by-default behavior (press SUPER + T anytime to snap/tile)
-hl.window_rule({
-    name = "paradox-win11-float",
-    match = { class = "^(.*)$" },
-    float = true,
-})
-
-hl.config({
-    general = {
-        border_size = 1,
-        ["col.active_border"] = p.border_active,
-        ["col.inactive_border"] = p.border_inactive,
-        resize_on_border = true,
-        extend_border_grab_area = 20,
-        hover_icon_on_border = true,
-    },
-})
-
-if hl.plugin and hl.plugin.hyprbars then
-    hl.config({
-        plugin = {
-            hyprbars = {
-                enabled = true,
-                bar_height = 30,
-                bar_color = p.bar_bg,
-                ["col.text"] = p.bar_fg,
-                bar_text_size = 10,
-                bar_text_font = "Manrope",
-                bar_text_align = "left",
-                bar_part_of_window = true,
-                bar_precedence_over_border = true,
-                bar_padding = 12,
-                bar_button_padding = 8,
-                on_double_click = WINCTL .. " expand",
-            },
-        },
-    })
-end
-
--- Buttons register right-to-left in the top-right corner: [ – ] [ □ ] [ × ]
-if hl.plugin and hl.plugin.hyprbars then
-    hl.plugin.hyprbars.add_button({
-        bg_color = p.close_bg,
-        fg_color = p.close_fg,
-        size = 16,
-        icon = "×",
-        action = WINCTL .. " close",
-    })
-    hl.plugin.hyprbars.add_button({
-        bg_color = p.max_bg,
-        fg_color = p.max_fg,
-        size = 16,
-        icon = "□",
-        action = WINCTL .. " expand",
-    })
-    hl.plugin.hyprbars.add_button({
-        bg_color = p.min_bg,
-        fg_color = p.min_fg,
-        size = 16,
-        icon = "–",
-        action = WINCTL .. " minimize",
-    })
-end
-
--- Default hyprbars OFF for all apps (so every new CSD/Electron/GTK/Flatpak app uses its own inbuilt bar)
--- Enable hyprbars ONLY for apps that have no inbuilt titlebar (terminals, minimal viewers, Qt tools)
-if hl.plugin and hl.plugin.hyprbars then
-    hl.window_rule({
-        name = "no-hyprbars-default",
-        match = { class = "^(.*)$" },
-        ["hyprbars:no_bar"] = true,
-    })
-    hl.window_rule({
-        name = "enable-hyprbars-ssd",
-        match = { class = "^(foot|footclient|paradox-tui|kitty|Alacritty|org\\.wezfurlong\\.wezterm|mpv|imv|feh|sxiv|nsxiv|zathura|qt5ct|qt6ct|.*[Ss]wappy.*|.*\\.exe)$" },
-        ["hyprbars:no_bar"] = false,
-    })
-end
 
 -- Paradox OS Zero-Lag Drag & Universal Titlebars
 hl.config({
@@ -340,31 +221,9 @@ hl.animation({ leaf = "workspaces",  enabled = true,  speed = 2.5, bezier = "par
 hl.animation({ leaf = "layers",      enabled = true,  speed = 2.0, bezier = "paradoxSnap", style = "fade" })
 
 -- Enforce titlebars (hyprbars) and prevent oversized apps from hiding their titlebar off-screen
-hl.window_rule({
-    name = "paradox-force-decorate",
-    match = { class = "^(.*)$" },
-    decorate = true,
-    opaque = true,
-})
 
-hl.window_rule({
-    name = "paradox-swappy-bounds",
-    match = { class = "^(.*[Ss]wappy.*)$" },
-    float = true,
-    decorate = true,
-    size = { 960, 640 },
-    center = true,
-})
 
 -- Keep newly opened floating windows safely below the top bar
-hl.window_rule({
-    name = "paradox-loupe-bounds",
-    match = { class = "^(org\\.gnome\\.Loupe|org\\.gnome\\.Papers|org\\.gnome\\.Evince)$" },
-    float = true,
-    decorate = true,
-    size = { 980, 660 },
-    center = true,
-})
 
 -- Paradox OS Edge Drag SVGA3D Fix
 hl.config({
@@ -379,17 +238,6 @@ hl.config({
     },
 })
 
--- Paradox OS Rift Window Placement & Titlebar
-hl.window_rule({
-    name = "paradox-rift-window",
-    match = { class = "^(rift|Rift|paradox-files)$" },
-    float = true,
-    decorate = true,
-    ["hyprbars:no_bar"] = false,
-    size = { 920, 560 },
-    center = true,
-})
-
 
 -- Paradox OS Core System Daemons (Polkit Agent & USB Automounter)
 hl.on("hyprland.start", function()
@@ -398,35 +246,13 @@ hl.on("hyprland.start", function()
 end)
 
 -- Paradox OS Pulse Task Manager
-hl.window_rule({
-    name = "paradox-pulse-window",
-    match = { class = "^(pulse|Pulse)$" },
-    float = true,
-    decorate = true,
-    ["hyprbars:no_bar"] = false,
-    size = { 940, 580 },
-    center = true,
-})
 hl.bind("CTRL + SHIFT + Escape", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.local/bin/pulse"))
 hl.bind("SUPER + SHIFT + M", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.local/bin/pulse"))
 
 -- Paradox OS Wave 2 Vault & Shutter
-hl.window_rule({
-    name = "paradox-vault-window",
-    match = { class = "^(vault|Vault)$" },
-    float = true,
-    decorate = true,
-    size = { 940, 580 },
-    center = true,
-})
 hl.bind("Print", hl.dsp.exec_cmd("qs ipc call shutter toggle"))
 hl.bind("SUPER + SHIFT + S", hl.dsp.exec_cmd("qs ipc call shutter toggle"))
 hl.bind("SUPER + SHIFT + R", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.local/bin/paradox-shutter rec-screen --audio=system"))
 
--- Paradox OS Universal Graphics & Antialiasing (Applies to ALL Qt6/QML/Wayland Apps)
-hl.env("QT_QPA_PLATFORM", "wayland")
-hl.env("QT_WAYLAND_DISABLE_WINDOWDECORATION", "1")
-hl.env("QT_SCALE_FACTOR_ROUNDING_POLICY", "PassThrough")
-hl.env("QSG_ANTIALIASING_METHOD", "msaa")
-hl.env("LANG", "en_US.UTF-8")
-hl.env("LC_CTYPE", "en_US.UTF-8")
+-- Load Paradox OS Universal Window & Titlebar System (applies to ALL apps)
+dofile(os.getenv("HOME") .. "/Paradox-OS/config/hypr/window-system.lua")

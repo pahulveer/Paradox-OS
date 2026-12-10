@@ -1,9 +1,6 @@
 import QtQuick
 
-Rectangle {
-    antialiasing: true
-    clip: true
+PxBox {
     radius: 10
-    border.width: 1
-    border.pixelAligned: false
+    borderWidth: 1
 }

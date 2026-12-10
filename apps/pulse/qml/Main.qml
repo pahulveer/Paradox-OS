@@ -87,9 +87,9 @@ ApplicationWindow {
                 }
 
                 // Segmented Tab Switcher
-                Rectangle {
+                PxBox {
                     height: 30; width: tabRow.implicitWidth + 8; radius: 8
-                    color: bg; antialiasing: true; border.pixelAligned: false; border.width: 1; border.color: stroke
+                    color: bg; borderWidth: 1; borderColor: stroke
                     Row {
                         id: tabRow
                         anchors.centerIn: parent
@@ -132,10 +132,10 @@ ApplicationWindow {
                             { k: "RAM", v: pulseEngine.memUsedText, c: moss },
                             { k: "NET", v: "↓ " + pulseEngine.netDownText, c: slate }
                         ]
-                        delegate: Rectangle {
+                        delegate: PxBox {
                             required property var modelData
                             height: 26; width: statRow.implicitWidth + 16; radius: 7
-                            color: surface; antialiasing: true; border.pixelAligned: false; border.width: 1; border.color: stroke
+                            color: surface; borderWidth: 1; borderColor: stroke
                             Row {
                                 id: statRow; anchors.centerIn: parent; spacing: 6
                                 Text { text: modelData.k; font.family: "JetBrains Mono"; font.pixelSize: 10; color: muted }
@@ -162,10 +162,10 @@ ApplicationWindow {
                 RowLayout {
                     anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 14; spacing: 8
 
-                    Rectangle {
+                    PxBox {
                         Layout.fillWidth: true; Layout.preferredHeight: 30; radius: 8
-                        color: surface; antialiasing: true; border.pixelAligned: false; border.width: 1
-                        border.color: searchInput.activeFocus ? accent : stroke
+                        color: surface; borderWidth: 1
+                        borderColor: searchInput.activeFocus ? accent : stroke
                         TextInput {
                             id: searchInput
                             anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10
@@ -191,12 +191,12 @@ ApplicationWindow {
                             { id: "name", label: "Name" },
                             { id: "pid", label: "PID" }
                         ]
-                        delegate: Rectangle {
+                        delegate: PxBox {
                             required property var modelData
                             readonly property bool active: pulseEngine.sortBy === modelData.id
                             height: 28; width: sLbl.implicitWidth + 18; radius: 7
                             color: active ? elevated : surface
-                            antialiasing: true; border.pixelAligned: false; border.width: 1; border.color: active ? accent : stroke
+                            borderWidth: 1; borderColor: active ? accent : stroke
                             Text {
                                 id: sLbl; anchors.centerIn: parent
                                 text: modelData.label
@@ -385,10 +385,10 @@ ApplicationWindow {
                         { title: "MEMORY", value: pulseEngine.memUsedText + " / " + pulseEngine.memTotalText, sub: Math.round(pulseEngine.memPercent) + "% allocated  \u00B7  Swap " + pulseEngine.swapText, hist: pulseEngine.memHistory, col: moss },
                         { title: "NETWORK I/O", value: "↓ " + pulseEngine.netDownText + "   ↑ " + pulseEngine.netUpText, sub: "Active interfaces (excluding loopback)", hist: pulseEngine.netHistory, col: slate }
                     ]
-                    delegate: Rectangle {
+                    delegate: PxBox {
                         required property var modelData
                         Layout.fillWidth: true; Layout.preferredHeight: 144; radius: 12
-                        color: surface; antialiasing: true; border.pixelAligned: false; border.width: 1; border.color: stroke
+                        color: surface; borderWidth: 1; borderColor: stroke
 
                         ColumnLayout {
                             anchors.fill: parent; anchors.margins: 14; spacing: 10
@@ -399,9 +399,9 @@ ApplicationWindow {
                                 Text { text: modelData.value; font.family: "JetBrains Mono"; font.pixelSize: 14; font.bold: true; color: modelData.col }
                             }
                             // 48-column precision stepped bar oscilloscope
-                            Rectangle {
+                            PxBox {
                                 Layout.fillWidth: true; Layout.fillHeight: true; radius: 8
-                                color: bg; antialiasing: true; border.pixelAligned: false; border.width: 1; border.color: stroke
+                                color: bg; borderWidth: 1; borderColor: stroke
                                 Row {
                                     anchors.fill: parent; anchors.margins: 8
                                     spacing: 3
@@ -445,8 +445,8 @@ ApplicationWindow {
                     anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 14
                     Text { text: "LISTENING TCP & UDP SOCKETS"; font.family: "JetBrains Mono"; font.pixelSize: 10; font.letterSpacing: 1.4; color: muted }
                     Item { Layout.fillWidth: true }
-                    Rectangle {
-                        height: 26; width: 76; radius: 7; color: surface; antialiasing: true; border.pixelAligned: false; border.width: 1; border.color: stroke
+                    PxBox {
+                        height: 26; width: 76; radius: 7; color: surface; borderWidth: 1; borderColor: stroke
                         Text { anchors.centerIn: parent; text: "Refresh"; font.family: "Manrope"; font.pixelSize: 11; color: fg }
                         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: pulseEngine.refreshPorts() }
                     }
@@ -467,16 +467,16 @@ ApplicationWindow {
 
                     RowLayout {
                         anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 16; spacing: 12
-                        Rectangle {
-                            width: 44; height: 20; radius: 5; color: surface; antialiasing: true; border.pixelAligned: false; border.width: 1; border.color: stroke
+                        PxBox {
+                            width: 44; height: 20; radius: 5; color: surface; borderWidth: 1; borderColor: stroke
                             Text { anchors.centerIn: parent; text: modelData.proto; font.family: "JetBrains Mono"; font.pixelSize: 10; font.bold: true; color: slate }
                         }
                         Text { Layout.preferredWidth: 74; text: ":" + modelData.port; font.family: "JetBrains Mono"; font.pixelSize: 12; font.bold: true; color: accent }
                         Text { Layout.preferredWidth: 150; text: modelData.addr; elide: Text.ElideRight; font.family: "JetBrains Mono"; font.pixelSize: 11; color: muted }
                         Text { Layout.fillWidth: true; text: modelData.name + (modelData.pid > 0 ? ("  (PID " + modelData.pid + ")") : ""); textFormat: Text.PlainText; font.family: "Manrope"; font.pixelSize: 12; color: fg }
-                        Rectangle {
+                        PxBox {
                             visible: modelData.pid > 0
-                            width: 68; height: 24; radius: 6; color: surface; antialiasing: true; border.pixelAligned: false; border.width: 1; border.color: danger
+                            width: 68; height: 24; radius: 6; color: surface; borderWidth: 1; borderColor: danger
                             Text { anchors.centerIn: parent; text: "Kill"; font.family: "Manrope"; font.pixelSize: 11; font.bold: true; color: danger }
                             MouseArea {
                                 anchors.fill: parent; cursorShape: Qt.PointingHandCursor

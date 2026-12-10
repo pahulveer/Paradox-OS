@@ -223,7 +223,7 @@ ApplicationWindow {
 
                         Repeater {
                             model: tabs
-                            delegate: Rectangle {
+                            delegate: PxBox {
                                 required property var modelData
                                 required property int index
                                 readonly property bool isCur: index === activeTab
@@ -232,8 +232,8 @@ ApplicationWindow {
                                 radius: 7
                                 anchors.verticalCenter: parent.verticalCenter
                                 color: isCur ? surface : (tMa.containsMouse ? elevated : "transparent")
-                                antialiasing: true; border.pixelAligned: false; border.width: isCur ? 1 : 0
-                                border.color: stroke
+                                borderWidth: isCur ? 1 : 0
+                                borderColor: stroke
 
                                 MouseArea {
                                     id: tMa
@@ -362,13 +362,13 @@ ApplicationWindow {
                 }
 
                 // Breadcrumbs / Direct Editable Path Bar (click empty space or Ctrl+L)
-                Rectangle {
+                PxBox {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 30
                     radius: 8
                     color: surface
-                    antialiasing: true; border.pixelAligned: false; border.width: 1
-                    border.color: editingPath ? accent : stroke
+                    borderWidth: 1
+                    borderColor: editingPath ? accent : stroke
                     clip: true
 
                     // Click empty area to edit path directly
@@ -452,13 +452,13 @@ ApplicationWindow {
                 }
 
                 // Sleek Inline Filter
-                Rectangle {
+                PxBox {
                     Layout.preferredWidth: 196
                     Layout.preferredHeight: 30
                     radius: 8
                     color: surface
-                    antialiasing: true; border.pixelAligned: false; border.width: 1
-                    border.color: filterInput.activeFocus ? accent : stroke
+                    borderWidth: 1
+                    borderColor: filterInput.activeFocus ? accent : stroke
 
                     RowLayout {
                         anchors.fill: parent
@@ -664,11 +664,11 @@ ApplicationWindow {
                     }
 
                     // Password-Protected Hidden Files Lock Button
-                    Rectangle {
+                    PxBox {
                         Layout.fillWidth: true; Layout.preferredHeight: 34; radius: 8
                         color: fileEngine.showHidden ? surface : (hMa.containsMouse ? surface : "transparent")
-                        antialiasing: true; border.pixelAligned: false; border.width: 1
-                        border.color: fileEngine.showHidden ? accent : stroke
+                        borderWidth: 1
+                        borderColor: fileEngine.showHidden ? accent : stroke
 
                         RowLayout {
                             anchors.fill: parent
@@ -747,7 +747,7 @@ ApplicationWindow {
                     boundsBehavior: Flickable.StopAtBounds
                     model: fileModel
 
-                    delegate: Rectangle {
+                    delegate: PxBox {
                         required property string name
                         required property string path
                         required property string ext
@@ -762,8 +762,8 @@ ApplicationWindow {
                         height: 36
                         radius: 8
                         color: isSelected ? surface : (rowMa.containsMouse ? rail : "transparent")
-                        antialiasing: true; border.pixelAligned: false; border.width: isSelected ? 1 : 0
-                        border.color: accent
+                        borderWidth: isSelected ? 1 : 0
+                        borderColor: accent
 
                         RowLayout {
                             anchors.fill: parent
@@ -864,13 +864,13 @@ ApplicationWindow {
                         width: fileGrid.cellWidth
                         height: fileGrid.cellHeight
 
-                        Rectangle {
+                        PxBox {
                             readonly property bool isSelected: fileEngine.selectedPath === path
                             anchors.fill: parent; anchors.margins: 4
                             radius: 10
                             color: isSelected ? surface : (gMa.containsMouse ? rail : "transparent")
-                            antialiasing: true; border.pixelAligned: false; border.width: isSelected ? 1 : 0
-                            border.color: accent
+                            borderWidth: isSelected ? 1 : 0
+                            borderColor: accent
 
                             ColumnLayout {
                                 anchors.fill: parent; anchors.margins: 8; spacing: 6
@@ -956,8 +956,8 @@ ApplicationWindow {
                                 font.family: "JetBrains Mono"; font.pixelSize: 11; font.bold: true; color: fg
                             }
                             Item { Layout.fillWidth: true }
-                            Rectangle {
-                                height: 26; width: 92; radius: 7; color: bg; antialiasing: true; border.pixelAligned: false; border.width: 1; border.color: stroke
+                            PxBox {
+                                height: 26; width: 92; radius: 7; color: bg; borderWidth: 1; borderColor: stroke
                                 Text { anchors.centerIn: parent; text: "Back to Files"; font.family: "Manrope"; font.pixelSize: 11; color: fg }
                                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: fileEngine.closeTrash() }
                             }
@@ -990,13 +990,13 @@ ApplicationWindow {
                                 }
                                 Text { text: modelData.sizeText; font.family: "JetBrains Mono"; font.pixelSize: 11; color: muted }
                                 Text { text: modelData.deletedAt; font.family: "JetBrains Mono"; font.pixelSize: 10; color: muted }
-                                Rectangle {
-                                    height: 24; width: 64; radius: 6; color: surface; antialiasing: true; border.pixelAligned: false; border.width: 1; border.color: moss
+                                PxBox {
+                                    height: 24; width: 64; radius: 6; color: surface; borderWidth: 1; borderColor: moss
                                     Text { anchors.centerIn: parent; text: "Restore"; font.family: "Manrope"; font.pixelSize: 11; font.bold: true; color: moss }
                                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: fileEngine.restoreTrashItem(modelData.trashName) }
                                 }
-                                Rectangle {
-                                    height: 24; width: 58; radius: 6; color: surface; antialiasing: true; border.pixelAligned: false; border.width: 1; border.color: danger
+                                PxBox {
+                                    height: 24; width: 58; radius: 6; color: surface; borderWidth: 1; borderColor: danger
                                     Text { anchors.centerIn: parent; text: "Delete"; font.family: "Manrope"; font.pixelSize: 11; font.bold: true; color: danger }
                                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: fileEngine.deleteTrashItem(modelData.trashName) }
                                 }
@@ -1043,12 +1043,12 @@ ApplicationWindow {
                         color: muted; opacity: 0.75
                     }
 
-                    Rectangle {
+                    PxBox {
                         Layout.fillWidth: true
                         Layout.preferredHeight: 164
                         radius: 10
                         color: bg
-                        antialiasing: true; border.pixelAligned: false; border.width: 1; border.color: stroke
+                        borderWidth: 1; borderColor: stroke
                         clip: true
 
                         Image {
@@ -1144,10 +1144,10 @@ ApplicationWindow {
                         }
 
                         
-                        Rectangle {
+                        PxBox {
                             visible: Boolean(inspected.isArchive)
                             Layout.fillWidth: true; Layout.preferredHeight: 30; radius: 8
-                            color: surface; antialiasing: true; border.pixelAligned: false; border.width: 1; border.color: moss
+                            color: surface; borderWidth: 1; borderColor: moss
                             Text {
                                 anchors.centerIn: parent
                                 text: fileEngine.archiveBusy ? "Extracting..." : "Extract Archive"
@@ -1223,7 +1223,7 @@ ApplicationWindow {
     Popup {
         id: ctxMenu
         width: 192; padding: 6
-        background: Rectangle { color: surface; radius: 10; antialiasing: true; border.pixelAligned: false; border.width: 1; border.color: stroke }
+        background: PxBox { color: surface; radius: 10; borderWidth: 1; borderColor: stroke }
 
         ColumnLayout {
             width: parent.width; spacing: 2
@@ -1286,9 +1286,9 @@ ApplicationWindow {
         modal: true
         padding: 18
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-        background: Rectangle {
+        background: PxBox {
             color: surface; radius: 12
-            antialiasing: true; border.pixelAligned: false; border.width: 1; border.color: accent
+            borderWidth: 1; borderColor: accent
         }
 
         ColumnLayout {
@@ -1310,9 +1310,9 @@ ApplicationWindow {
                 font.family: "Manrope"; font.pixelSize: 12; color: muted
             }
 
-            Rectangle {
+            PxBox {
                 Layout.fillWidth: true; Layout.preferredHeight: 36; radius: 8
-                color: bg; antialiasing: true; border.pixelAligned: false; border.width: 1; border.color: authError.length > 0 ? danger : stroke
+                color: bg; borderWidth: 1; borderColor: authError.length > 0 ? danger : stroke
                 TextInput {
                     id: authInput
                     anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10
@@ -1362,7 +1362,7 @@ ApplicationWindow {
         id: promptModal
         anchors.centerIn: parent
         width: 340; modal: true; padding: 16
-        background: Rectangle { color: surface; radius: 12; antialiasing: true; border.pixelAligned: false; border.width: 1; border.color: accent }
+        background: PxBox { color: surface; radius: 12; borderWidth: 1; borderColor: accent }
 
         ColumnLayout {
             width: parent.width; spacing: 10
@@ -1370,9 +1370,9 @@ ApplicationWindow {
                 text: modalMode === "mkdir" ? "New Folder" : (modalMode === "mkfile" ? "New File" : "Rename Item")
                 font.family: "Manrope"; font.pixelSize: 14; font.bold: true; color: fg
             }
-            Rectangle {
+            PxBox {
                 Layout.fillWidth: true; Layout.preferredHeight: 34; radius: 8
-                color: bg; antialiasing: true; border.pixelAligned: false; border.width: 1; border.color: stroke
+                color: bg; borderWidth: 1; borderColor: stroke
                 TextInput {
                     id: modalInput
                     anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10

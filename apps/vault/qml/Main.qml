@@ -84,8 +84,8 @@ ApplicationWindow {
 
                 Item { Layout.fillWidth: true }
 
-                Rectangle {
-                    height: 28; width: 78; radius: 7; color: surface; antialiasing: true; border.pixelAligned: false; border.width: 1; border.color: stroke
+                PxBox {
+                    height: 28; width: 78; radius: 7; color: surface; borderWidth: 1; borderColor: stroke
                     Text { anchors.centerIn: parent; text: "Rescan"; font.family: "Manrope"; font.pixelSize: 12; color: fg }
                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: vaultEngine.refresh() }
                 }
@@ -114,14 +114,14 @@ ApplicationWindow {
                     ListView {
                         Layout.fillWidth: true; Layout.fillHeight: true; clip: true; spacing: 6
                         model: vaultEngine.disks
-                        delegate: Rectangle {
+                        delegate: PxBox {
                             required property var modelData
                             required property int index
                             readonly property bool sel: index === selectedDiskIdx
                             width: parent ? parent.width : 220
                             height: 64; radius: 10
                             color: sel ? surface : (dkMa.containsMouse ? elevated : "transparent")
-                            antialiasing: true; border.pixelAligned: false; border.width: 1; border.color: sel ? accent : stroke
+                            borderWidth: 1; borderColor: sel ? accent : stroke
 
                             ColumnLayout {
                                 anchors.fill: parent; anchors.margins: 10; spacing: 4
@@ -172,9 +172,9 @@ ApplicationWindow {
                     visible: activeDisk !== null
 
                     // Disk Header + Actions
-                    Rectangle {
+                    PxBox {
                         Layout.fillWidth: true; Layout.preferredHeight: 90; radius: 12
-                        color: surface; antialiasing: true; border.pixelAligned: false; border.width: 1; border.color: stroke
+                        color: surface; borderWidth: 1; borderColor: stroke
 
                         RowLayout {
                             anchors.fill: parent; anchors.margins: 14; spacing: 12
@@ -191,8 +191,8 @@ ApplicationWindow {
                                 }
                             }
 
-                            Rectangle {
-                                height: 30; width: 108; radius: 8; color: bg; antialiasing: true; border.pixelAligned: false; border.width: 1; border.color: stroke
+                            PxBox {
+                                height: 30; width: 108; radius: 8; color: bg; borderWidth: 1; borderColor: stroke
                                 Text { anchors.centerIn: parent; text: "SMART Health"; font.family: "Manrope"; font.pixelSize: 12; color: fg }
                                 MouseArea {
                                     anchors.fill: parent; cursorShape: Qt.PointingHandCursor
@@ -210,9 +210,9 @@ ApplicationWindow {
                                 }
                             }
 
-                            Rectangle {
+                            PxBox {
                                 visible: activeDisk ? activeDisk.removable : false
-                                height: 30; width: 84; radius: 8; color: bg; antialiasing: true; border.pixelAligned: false; border.width: 1; border.color: danger
+                                height: 30; width: 84; radius: 8; color: bg; borderWidth: 1; borderColor: danger
                                 Text { anchors.centerIn: parent; text: "Safe Eject"; font.family: "Manrope"; font.pixelSize: 12; font.bold: true; color: danger }
                                 MouseArea {
                                     anchors.fill: parent; cursorShape: Qt.PointingHandCursor
@@ -223,9 +223,9 @@ ApplicationWindow {
                     }
 
                     // Proportional Partition Visual Bar Map
-                    Rectangle {
+                    PxBox {
                         Layout.fillWidth: true; Layout.preferredHeight: 68; radius: 12
-                        color: surface; antialiasing: true; border.pixelAligned: false; border.width: 1; border.color: stroke
+                        color: surface; borderWidth: 1; borderColor: stroke
 
                         ColumnLayout {
                             anchors.fill: parent; anchors.margins: 12; spacing: 6
@@ -254,11 +254,11 @@ ApplicationWindow {
                     // Partition Cards
                     Repeater {
                         model: activeDisk ? activeDisk.partitions : []
-                        delegate: Rectangle {
+                        delegate: PxBox {
                             required property var modelData
                             required property int index
                             Layout.fillWidth: true; Layout.preferredHeight: 74; radius: 10
-                            color: surface; antialiasing: true; border.pixelAligned: false; border.width: 1; border.color: stroke
+                            color: surface; borderWidth: 1; borderColor: stroke
 
                             RowLayout {
                                 anchors.fill: parent; anchors.margins: 12; spacing: 12
@@ -270,8 +270,8 @@ ApplicationWindow {
                                     RowLayout {
                                         spacing: 8
                                         Text { text: modelData.path; font.family: "JetBrains Mono"; font.pixelSize: 13; font.bold: true; color: fg }
-                                        Rectangle {
-                                            height: 18; width: fsTxt.implicitWidth + 10; radius: 4; color: bg; antialiasing: true; border.pixelAligned: false; border.width: 1; border.color: stroke
+                                        PxBox {
+                                            height: 18; width: fsTxt.implicitWidth + 10; radius: 4; color: bg; borderWidth: 1; borderColor: stroke
                                             Text { id: fsTxt; anchors.centerIn: parent; text: modelData.fstype; font.family: "JetBrains Mono"; font.pixelSize: 10; color: moss }
                                         }
                                         Text { visible: modelData.label.length > 0; text: "\"" + modelData.label + "\""; font.family: "Manrope"; font.pixelSize: 12; color: accent }
@@ -294,9 +294,9 @@ ApplicationWindow {
                                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: vaultEngine.openInRift(modelData.mountpoint) }
                                 }
 
-                                Rectangle {
+                                PxBox {
                                     visible: !modelData.protected && modelData.fstype !== "swap"
-                                    height: 28; width: 76; radius: 7; color: bg; antialiasing: true; border.pixelAligned: false; border.width: 1; border.color: stroke
+                                    height: 28; width: 76; radius: 7; color: bg; borderWidth: 1; borderColor: stroke
                                     Text { anchors.centerIn: parent; text: modelData.mounted ? "Unmount" : "Mount"; font.family: "Manrope"; font.pixelSize: 11; color: fg }
                                     MouseArea {
                                         anchors.fill: parent; cursorShape: Qt.PointingHandCursor
@@ -304,9 +304,9 @@ ApplicationWindow {
                                     }
                                 }
 
-                                Rectangle {
+                                PxBox {
                                     visible: !modelData.protected && !modelData.mounted
-                                    height: 28; width: 72; radius: 7; color: bg; antialiasing: true; border.pixelAligned: false; border.width: 1; border.color: danger
+                                    height: 28; width: 72; radius: 7; color: bg; borderWidth: 1; borderColor: danger
                                     Text { anchors.centerIn: parent; text: "Format"; font.family: "Manrope"; font.pixelSize: 11; font.bold: true; color: danger }
                                     MouseArea {
                                         anchors.fill: parent; cursorShape: Qt.PointingHandCursor
@@ -342,12 +342,12 @@ ApplicationWindow {
     // SMART Telemetry Modal
     Popup {
         id: smartModal; anchors.centerIn: parent; width: 520; height: 320; modal: true; padding: 16
-        background: Rectangle { color: surface; radius: 12; antialiasing: true; border.pixelAligned: false; border.width: 1; border.color: accent }
+        background: PxBox { color: surface; radius: 12; borderWidth: 1; borderColor: accent }
         ColumnLayout {
             anchors.fill: parent; spacing: 10
             Text { text: "SMART Drive Health"; font.family: "Manrope"; font.pixelSize: 14; font.bold: true; color: fg }
-            Rectangle {
-                Layout.fillWidth: true; Layout.fillHeight: true; radius: 8; color: bg; antialiasing: true; border.pixelAligned: false; border.width: 1; border.color: stroke
+            PxBox {
+                Layout.fillWidth: true; Layout.fillHeight: true; radius: 8; color: bg; borderWidth: 1; borderColor: stroke
                 ScrollView {
                     anchors.fill: parent; anchors.margins: 8; clip: true
                     Text { width: 460; text: vaultEngine.smartOutput; textFormat: Text.PlainText; wrapMode: Text.WrapAnywhere; font.family: "JetBrains Mono"; font.pixelSize: 11; color: fg }
@@ -364,7 +364,7 @@ ApplicationWindow {
     // Format Confirmation Modal
     Popup {
         id: formatModal; anchors.centerIn: parent; width: 380; modal: true; padding: 18
-        background: Rectangle { color: surface; radius: 12; antialiasing: true; border.pixelAligned: false; border.width: 1; border.color: danger }
+        background: PxBox { color: surface; radius: 12; borderWidth: 1; borderColor: danger }
         ColumnLayout {
             width: parent.width; spacing: 10
             Text { text: "Format " + formatTargetDev; font.family: "Manrope"; font.pixelSize: 14; font.bold: true; color: danger }
@@ -373,18 +373,18 @@ ApplicationWindow {
                 Layout.fillWidth: true; spacing: 6
                 Repeater {
                     model: ["ext4", "exfat", "vfat", "btrfs"]
-                    delegate: Rectangle {
+                    delegate: PxBox {
                         required property string modelData
                         Layout.fillWidth: true; height: 28; radius: 7
                         color: formatFs === modelData ? accent : bg
-                        antialiasing: true; border.pixelAligned: false; border.width: 1; border.color: formatFs === modelData ? accent : stroke
+                        borderWidth: 1; borderColor: formatFs === modelData ? accent : stroke
                         Text { anchors.centerIn: parent; text: modelData; font.family: "JetBrains Mono"; font.pixelSize: 11; font.bold: true; color: formatFs === modelData ? accentFg : fg }
                         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: formatFs = modelData }
                     }
                 }
             }
-            Rectangle {
-                Layout.fillWidth: true; height: 34; radius: 8; color: bg; antialiasing: true; border.pixelAligned: false; border.width: 1; border.color: stroke
+            PxBox {
+                Layout.fillWidth: true; height: 34; radius: 8; color: bg; borderWidth: 1; borderColor: stroke
                 TextInput {
                     id: formatLabelInput; anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10
                     verticalAlignment: TextInput.AlignVCenter; font.family: "Manrope"; font.pixelSize: 13; color: fg; selectByMouse: true
@@ -413,13 +413,13 @@ ApplicationWindow {
     // ISO Flash Modal (USB only)
     Popup {
         id: isoModal; anchors.centerIn: parent; width: 420; modal: true; padding: 18
-        background: Rectangle { color: surface; radius: 12; antialiasing: true; border.pixelAligned: false; border.width: 1; border.color: accent }
+        background: PxBox { color: surface; radius: 12; borderWidth: 1; borderColor: accent }
         ColumnLayout {
             width: parent.width; spacing: 10
             Text { text: "Flash ISO to " + (activeDisk ? activeDisk.path : ""); font.family: "Manrope"; font.pixelSize: 14; font.bold: true; color: fg }
             Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "Enter the path to a bootable .iso image. A confirmation terminal will show live dd progress."; font.family: "Manrope"; font.pixelSize: 12; color: muted }
-            Rectangle {
-                Layout.fillWidth: true; height: 34; radius: 8; color: bg; antialiasing: true; border.pixelAligned: false; border.width: 1; border.color: stroke
+            PxBox {
+                Layout.fillWidth: true; height: 34; radius: 8; color: bg; borderWidth: 1; borderColor: stroke
                 TextInput {
                     id: isoInput; anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10
                     verticalAlignment: TextInput.AlignVCenter; font.family: "JetBrains Mono"; font.pixelSize: 12; color: fg; selectByMouse: true

@@ -1,4 +1,5 @@
 module ParadoxUI
+PxBox 1.0 PxBox.qml
 PxCard 1.0 PxCard.qml
 PxPill 1.0 PxPill.qml
 PxBar 1.0 PxBar.qml

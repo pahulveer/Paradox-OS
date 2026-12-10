@@ -6,7 +6,6 @@
 #include <QLocale>
 #include <QQmlApplicationEngine>
 #include <QQuickStyle>
-#include <QSurfaceFormat>
 
 namespace Paradox {
 
@@ -24,21 +23,12 @@ inline void initGraphics() {
     if (!qEnvironmentVariableIsSet("QT_SCALE_FACTOR_ROUNDING_POLICY")) {
         qputenv("QT_SCALE_FACTOR_ROUNDING_POLICY", "PassThrough");
     }
+    // Never force MSAA on VMware SVGA3D; let Qt keep vertex AA active for plain Rectangles
+    // while ParadoxUI primitives use analytical GPU Shape.CurveRenderer.
+    qunsetenv("QSG_ANTIALIASING_METHOD");
 
-    const bool vmware = isVmwareGpu();
-    if (vmware && qEnvironmentVariable("PARADOX_HW_GL") != "1") {
-        // Avoid vmwgfx Wayland EGL wl_surface.attach failures while keeping full OpenGL/CurveRenderer
+    if (isVmwareGpu() && qEnvironmentVariable("PARADOX_HW_GL") != "1") {
         qputenv("LIBGL_ALWAYS_SOFTWARE", "1");
-    }
-
-    const QByteArray msaaEnv = qEnvironmentVariable("PARADOX_MSAA").toUtf8();
-    const bool enableMsaa = (msaaEnv == "1") || (msaaEnv != "0" && !vmware);
-    if (enableMsaa) {
-        qputenv("QSG_ANTIALIASING_METHOD", "msaa");
-        QSurfaceFormat fmt = QSurfaceFormat::defaultFormat();
-        fmt.setSwapBehavior(QSurfaceFormat::DoubleBuffer);
-        fmt.setSamples(4);
-        QSurfaceFormat::setDefaultFormat(fmt);
     }
 }
 

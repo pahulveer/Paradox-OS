@@ -1,18 +1,15 @@
 import QtQuick
 import QtQuick.Layouts
 
-Rectangle {
+Item {
     id: barRoot
     property var segments: []
     property color labelColor: "#0D1210"
-    property int barRadius: 5
+    property real barRadius: 5
     property int minSegmentWidth: 22
 
     height: 22
-    radius: barRadius
-    color: "transparent"
     clip: true
-    antialiasing: true
 
     RowLayout {
         anchors.fill: parent
@@ -20,21 +17,21 @@ Rectangle {
 
         Repeater {
             model: barRoot.segments
-            delegate: Rectangle {
+            delegate: PxBox {
                 required property var modelData
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.minimumWidth: barRoot.minSegmentWidth
                 Layout.preferredWidth: Math.max(1, Math.round((modelData.weight || 0.05) * 1000))
                 radius: barRoot.barRadius
+                borderWidth: 0
                 color: modelData.color || "#8FB89F"
                 opacity: modelData.opacity !== undefined ? modelData.opacity : 1.0
-                antialiasing: true
                 clip: true
 
                 Text {
                     anchors.centerIn: parent
-                    visible: parent.width >= 48 && Boolean(modelData.label)
+                    visible: parent.width >= 44 && Boolean(modelData.label)
                     text: modelData.label || ""
                     textFormat: Text.PlainText
                     elide: Text.ElideRight
