@@ -308,6 +308,7 @@ Item {
                             }
 
                             RowLayout {
+                                visible: ShellState.hasBattery
                                 spacing: 4
                                 SvgIcon {
                                     name: "battery"

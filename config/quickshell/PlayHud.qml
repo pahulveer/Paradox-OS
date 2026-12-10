@@ -188,7 +188,7 @@ Item {
                     spacing: 8
 
                     Text {
-                        text: root.currentFps
+                        text: Math.round(root.cpuLoad)
                         color: Theme.textBone
                         font.family: Theme.fontUI
                         font.pixelSize: 44
@@ -197,7 +197,7 @@ Item {
                     }
 
                     Text {
-                        text: "FPS"
+                        text: "CPU %"
                         color: Theme.textMuted
                         font.family: Theme.fontMono
                         font.pixelSize: 12
@@ -255,7 +255,7 @@ Item {
                     Layout.fillWidth: true
 
                     Text {
-                        text: root.frametimeMs.toFixed(1) + " ms"
+                        text: "Live CPU load"
                         color: Theme.textMuted
                         font.family: Theme.fontMono
                         font.pixelSize: 11

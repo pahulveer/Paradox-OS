@@ -4,6 +4,8 @@ hl.monitor({ output = "", mode = "1920x1080@60", position = "auto", scale = 1.5 
 hl.env("XWAYLAND_NO_GLAMOR", "1")
 hl.env("QT_QUICK_BACKEND", "software")
 hl.env("QS_ICON_THEME", "Papirus-Dark")
+hl.env("LANG", "en_US.UTF-8")
+hl.env("LC_ALL", "en_US.UTF-8")
 
 hl.config({
     cursor = {
@@ -11,6 +13,11 @@ hl.config({
     },
     debug = {
         vfr = true,
+        -- VMware SVGA + software GL cannot do partial buffer swaps correctly; the
+        -- damaged region is swapped in but stale scanlines outside it are not
+        -- overwritten, which shows up as horizontal streaks behind a window being
+        -- dragged. 0 = tracking off, i.e. damage the whole output every frame.
+        damage_tracking = 0,
     },
     -- Paradox OS — Snappy Bezier Curves & Rendering Optimization
     misc = {
@@ -78,14 +85,14 @@ hl.bind("SUPER + W", hl.dsp.exec_cmd("qs ipc call spaces toggle"))
 hl.bind("SUPER + A", hl.dsp.exec_cmd("qs ipc call controlcenter toggle"))
 hl.bind("ALT + C", hl.dsp.exec_cmd("qs ipc call controlcenter toggle"))
 hl.bind("ALT + E", hl.dsp.exec_cmd("qs ipc call wheel toggle"))
-hl.bind("SUPER + E", hl.dsp.exec_cmd("qs ipc call wheel toggle"))
+hl.bind("SUPER + SHIFT + W", hl.dsp.exec_cmd("qs ipc call wheel toggle"))
 hl.bind("SUPER + N", hl.dsp.exec_cmd("qs ipc call notifications toggle"))
 hl.bind("SUPER + Comma", hl.dsp.exec_cmd("qs ipc call settings toggle"))
 hl.bind("SUPER + X", hl.dsp.exec_cmd("qs ipc call session toggle"))
 hl.bind("SUPER + L", hl.dsp.exec_cmd("qs ipc call paradox lock"))
 hl.bind("SUPER + G", hl.dsp.exec_cmd("qs ipc call paradox togglePlayMode"))
 hl.bind("ALT + G", hl.dsp.exec_cmd("qs ipc call paradox togglePlayMode"))
-hl.bind("SUPER + SHIFT + S", hl.dsp.exec_cmd("qs ipc call paradox captureRegion"))
+hl.bind("SUPER + SHIFT + R", hl.dsp.exec_cmd("qs ipc call paradox captureRegion"))
 
 -- Backend daemons (clipboard history, portals env, polkit agent, shell)
 hl.on("hyprland.start", function()
@@ -96,7 +103,7 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("/usr/libexec/hyprpolkitagent || /usr/libexec/kf6/polkit-kde-authentication-agent-1 || lxqt-policykit-agent")
     hl.exec_cmd("quickshell")
     -- Lock with Paradox PAM WlSessionLock immediately after boot
-    hl.exec_cmd("sh -c 'for i in $(seq 1 30); do qs ipc call paradox lock && break; sleep 0.2; done'")
+    hl.exec_cmd("sh -c 'for i in 1 2 3 4 5; do qs ipc call paradox lock && break; sleep 0.5; done'")
 end)
 
 -- Paradox OS unified GTK & Qt app theming

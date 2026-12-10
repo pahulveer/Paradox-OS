@@ -8,7 +8,8 @@ case "$MODE" in
 esac
 
 STATE_DIR="$HOME/.config/paradox"
-FF_CHROME="$HOME/Paradox-OS/config/firefox/chrome"
+REPO="$(cd "$(dirname "$0")/.." && pwd)"
+FF_CHROME="$REPO/config/firefox/chrome"
 mkdir -p "$STATE_DIR"
 printf '%s\n' "$MODE" > "$STATE_DIR/theme-mode"
 

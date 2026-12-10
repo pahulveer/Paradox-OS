@@ -122,7 +122,7 @@ PanelWindow {
                         renderType: Text.NativeRendering
                     }
                     Text {
-                        text: "4 workspaces  ·  " + root.liveToplevels.length + " open windows"
+                        text: "4 workspaces  ·  " + root.liveToplevels.length + (root.liveToplevels.length === 1 ? " open window" : " open windows")
                         color: Theme.textMuted
                         font.family: Theme.fontUI
                         font.pixelSize: 12
@@ -230,7 +230,7 @@ PanelWindow {
 
                                             Text {
                                                 Layout.fillWidth: true
-                                                text: winBox.win.title
+                                                text: winBox.win.title || winBox.win.appClass || "Window"
                                                 color: Theme.textBone
                                                 font.family: Theme.fontUI
                                                 font.pixelSize: 11
@@ -401,7 +401,7 @@ PanelWindow {
                                 }
                                 Text {
                                     Layout.fillWidth: true
-                                    text: wPill.modelData.title + " · WS 0" + wPill.modelData.wsId
+                                    text: (wPill.modelData.title || wPill.modelData.appClass || "Window") + " · WS 0" + wPill.modelData.wsId
                                     color: Theme.textMuted
                                     font.family: Theme.fontUI
                                     font.pixelSize: 11

@@ -12,4 +12,7 @@ for item in "$REPO"/config/*; do
     ln -sfn "$item" "$target"
     echo "Linked $target -> $item"
 done
+if [ -e "$HOME/.zshrc" ] && [ ! -L "$HOME/.zshrc" ]; then
+    mv "$HOME/.zshrc" "$HOME/.zshrc.bak.$(date +%s)"
+fi
 ln -sfn "$REPO/shell/zshrc" "$HOME/.zshrc"

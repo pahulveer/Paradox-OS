@@ -178,8 +178,8 @@ Item {
                                 size: 13
                                 color: Theme.textBone
                             }
-                            SvgIcon { name: "battery"; size: 13; color: Theme.textBone }
-                            Text { text: ShellState.batteryPercent + "%"; color: Theme.textBone; font.family: Theme.fontMono; font.pixelSize: 11 }
+                            SvgIcon { visible: ShellState.hasBattery; name: "battery"; size: 13; color: Theme.textBone }
+                            Text { visible: ShellState.hasBattery; text: ShellState.batteryPercent + "%"; color: Theme.textBone; font.family: Theme.fontMono; font.pixelSize: 11 }
                         }
                     }
                 }
@@ -401,7 +401,10 @@ Item {
                             MouseArea {
                                 anchors.fill: parent
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: root.keyboardLayout = (root.keyboardLayout === "US keyboard" ? "UK keyboard" : "US keyboard")
+                                onClicked: {
+                                    root.keyboardLayout = (root.keyboardLayout === "US keyboard" ? "UK keyboard" : "US keyboard");
+                                    Quickshell.execDetached(["setxkbmap", root.keyboardLayout === "US keyboard" ? "us" : "gb"]);
+                                }
                             }
                         }
 

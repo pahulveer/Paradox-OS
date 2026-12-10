@@ -7,7 +7,7 @@ if [ "$EUID" -eq 0 ]; then
 fi
 
 REPO="$(cd "$(dirname "$0")" && pwd)"
-TARGET_USER="$USER"
+TARGET_USER="${USER:-$(id -un)}"
 
 echo "==> [1/7] Enabling Fedora COPR repositories..."
 sudo dnf install -y dnf-plugins-core
@@ -18,7 +18,9 @@ done < "$REPO/manifest/coprs.txt"
 
 echo "==> [2/7] Installing Paradox OS packages..."
 mapfile -t pkgs < <(grep -vE '^\s*(#|$)' "$REPO/manifest/packages.txt")
-((${#pkgs[@]})) && sudo dnf install -y --skip-unavailable "${pkgs[@]}"
+if ((${#pkgs[@]})); then
+    sudo dnf install -y --skip-unavailable "${pkgs[@]}"
+fi
 sudo dnf install -y hyprpolkitagent || sudo dnf install -y polkit-kde || sudo dnf install -y lxqt-policykit || true
 sudo dnf install -y tuigreet || true
 

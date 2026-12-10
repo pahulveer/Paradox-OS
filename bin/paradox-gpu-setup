@@ -11,12 +11,19 @@ if lspci | grep -qi "NVIDIA"; then
     sudo dnf install -y akmod-nvidia xorg-x11-drv-nvidia-cuda
 
     echo "Waiting for kernel module build (this can take up to 5 minutes)..."
-    until modinfo -F version nvidia >/dev/null 2>&1; do
+    for i in $(seq 1 60); do
+        modinfo -F version nvidia >/dev/null 2>&1 && break
         sleep 5
     done
+    if ! modinfo -F version nvidia >/dev/null 2>&1; then
+        echo "ERROR: NVIDIA kernel module did not build within 5 minutes" >&2
+        exit 1
+    fi
     echo "NVIDIA module built: $(modinfo -F version nvidia)"
 
-    grep -q 'LIBVA_DRIVER_NAME' "$HOME/.config/hypr/hyprland.lua" || cat << 'HYPR' >> "$HOME/.config/hypr/hyprland.lua"
+    OVERRIDE="$HOME/.config/paradox/nvidia-env.conf"
+    mkdir -p "$(dirname "$OVERRIDE")"
+    grep -q 'LIBVA_DRIVER_NAME' "$OVERRIDE" 2>/dev/null || cat << 'HYPR' > "$OVERRIDE"
 
 -- Bare-metal NVIDIA Wayland compatibility
 hl.env("LIBVA_DRIVER_NAME", "nvidia")

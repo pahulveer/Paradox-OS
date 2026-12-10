@@ -377,7 +377,7 @@ PanelWindow {
                                     MouseArea {
                                         anchors.fill: parent
                                         cursorShape: Qt.PointingHandCursor
-                                        onClicked: ShellState.toggleWheel()
+                                        onClicked: ShellState.focusRunning ? ShellState.resetFocus() : ShellState.toggleFocus()
                                     }
                                 }
                             }

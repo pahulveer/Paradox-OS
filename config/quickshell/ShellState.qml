@@ -56,9 +56,9 @@ Singleton {
     property real _prevCpuIdle: -1
     property string ramUsedGb: "4.2 GB"
     property string ramTotalGb: "8.0 GB"
-    property int batteryPercent: 82
+    property int batteryPercent: 0
     property bool hasBattery: false
-    property string batteryDetail: "82% · AC"
+    property string batteryDetail: "AC"
     property bool wifiOn: true
     property string netType: "wifi" // "ethernet" | "wifi"
     property string netLabel: netType === "ethernet" ? "Ethernet" : "Wi-Fi"
@@ -416,7 +416,7 @@ Singleton {
     // --- System Actions (Capture, Night Light, Brightness, Power Mode) ---
     function applyNightLight() {
         if (nightLight) {
-            Quickshell.execDetached(["sh", "-c", "pkill wlsunset 2>/dev/null; wlsunset -t 4200 -T 4201 -S 23:58 -s 23:59 >/dev/null 2>&1 &"]);
+            Quickshell.execDetached(["sh", "-c", "pkill wlsunset 2>/dev/null; wlsunset -t 4200 -T 6500 -S 07:00 -s 19:00 >/dev/null 2>&1 &"]);
         } else {
             Quickshell.execDetached(["sh", "-c", "pkill wlsunset 2>/dev/null || true"]);
         }
@@ -427,6 +427,7 @@ Singleton {
     }
 
     function setBrightness(val) {
+        if (!isFinite(val)) return;
         const clamped = Math.round(Math.max(10, Math.min(100, val)));
         brightnessVal = clamped;
         if (hasBacklight) {
@@ -434,17 +435,18 @@ Singleton {
         }
     }
 
+    function setPowerMode(mode) {
+        const modes = ["Balanced", "Performance", "Power saver"];
+        if (modes.indexOf(mode) < 0) return;
+        powerMode = mode;
+        const profile = mode === "Performance" ? "performance" : (mode === "Power saver" ? "power-saver" : "balanced");
+        Quickshell.execDetached(["sh", "-c", "powerprofilesctl set " + profile + " 2>/dev/null || true"]);
+    }
+
     function cyclePowerMode() {
         const modes = ["Balanced", "Performance", "Power saver"];
         const idx = modes.indexOf(powerMode);
-        powerMode = modes[(idx + 1) % modes.length];
-        if (powerMode === "Performance") {
-            Quickshell.execDetached(["sh", "-c", "powerprofilesctl set performance 2>/dev/null || true"]);
-        } else if (powerMode === "Power saver") {
-            Quickshell.execDetached(["sh", "-c", "powerprofilesctl set power-saver 2>/dev/null || true"]);
-        } else {
-            Quickshell.execDetached(["sh", "-c", "powerprofilesctl set balanced 2>/dev/null || true"]);
-        }
+        setPowerMode(modes[(idx + 1) % modes.length]);
     }
 
     function captureScreenshot(fullScreen) {
@@ -569,7 +571,7 @@ Singleton {
     }
 
     Timer {
-        interval: 2000
+        interval: 10000
         running: true
         repeat: true
         onTriggered: root.refreshTelemetry()
@@ -605,7 +607,7 @@ Singleton {
             "  st=$(cat /sys/class/power_supply/BAT*/status 2>/dev/null | head -n 1); " +
             "  echo \"BAT=1|$b|$st\"; " +
             "else " +
-            "  awk '/MemTotal:/ {t=$2} /MemAvailable:/ {a=$2} END {printf \"BAT=0|%d|AC\\n\", (t>0)?(100-(t-a)*100/t):82}' /proc/meminfo; " +
+            "  echo \"BAT=0|0|AC\"; " +
             "fi; " +
             "w=$(nmcli radio wifi 2>/dev/null || echo disabled); " +
             "con=$(nmcli -t -f TYPE,NAME connection show --active 2>/dev/null | grep -v '^loopback:' | head -n 1); " +
@@ -647,7 +649,8 @@ Singleton {
                             if (!isNaN(pct)) root.batteryPercent = Math.max(0, Math.min(100, pct));
                             root.batteryDetail = root.hasBattery
                                 ? (root.batteryPercent + "% · " + (bp[2] || "Battery"))
-                                : (root.batteryPercent + "% · AC");
+                                : "AC";
+                            if (!root.hasBattery) root.batteryPercent = 0;
                         }
                     } else if (line.startsWith("WIFI=")) {
                         const rest = line.substring(5);
@@ -800,7 +803,7 @@ Singleton {
         function setCalendar(v: bool): void { root.calendarExpanded = v; }
         function setNightLight(v: bool): void { if (root.nightLight !== v) root.toggleNightLight(); }
         function setBrightness(v: int): void { root.setBrightness(v); }
-        function setPowerMode(m: string): void { root.powerMode = m; }
+        function setPowerMode(m: string): void { root.setPowerMode(m); }
         function notify(src: string, title: string, body: string): void { root.pushNotification(src, title, body, "", "", null); }
         function toggleLauncher(): void { root.toggleLauncher(""); }
         function toggleControl(): void { root.toggleControl(); }

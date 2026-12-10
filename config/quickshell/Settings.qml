@@ -525,25 +525,9 @@ PanelWindow {
                                                 Text { text: "Balanced spacing for everyday use"; color: Theme.textMuted; font.family: Theme.fontUI; font.pixelSize: 10 }
                                             }
                                             Item { Layout.fillWidth: true }
-                                            Rectangle {
-                                                height: 28; width: scaleLbl.implicitWidth + 24; radius: 8
-                                                color: scaleM.containsMouse ? Theme.bgTileHover : Theme.bgTileAlt
-                                                Text {
-                                                    id: scaleLbl
-                                                    anchors.centerIn: parent
-                                                    text: ShellState.scalePreset.charAt(0).toUpperCase() + ShellState.scalePreset.slice(1) + "  ⌄"
-                                                    color: Theme.textBone; font.family: Theme.fontUI; font.pixelSize: 11
-                                                }
-                                                MouseArea {
-                                                    id: scaleM
-                                                    anchors.fill: parent
-                                                    hoverEnabled: true
-                                                    cursorShape: Qt.PointingHandCursor
-                                                    onClicked: {
-                                                        const s = ["compact", "comfortable", "spacious"];
-                                                        ShellState.scalePreset = s[(s.indexOf(ShellState.scalePreset) + 1) % s.length];
-                                                    }
-                                                }
+                                            Text {
+                                                text: "1.5x (set by Hyprland)"
+                                                color: Theme.textBone; font.family: Theme.fontUI; font.pixelSize: 11
                                             }
                                         }
                                     }
@@ -694,7 +678,7 @@ PanelWindow {
                                             return [
                                                 { k: "Super / Alt + Space", v: "Open Paradox Search & App Actions" },
                                                 { k: "Super + W",           v: "Open Your Spaces workspace overview" },
-                                                { k: "Alt + E / Super + E", v: "Open Side Command Crown (Non-CC)" },
+                                                { k: "Alt + E / Super + Shift + W", v: "Open Side Command Crown (Non-CC)" },
                                                 { k: "Super + A / Alt + C", v: "Open Side Device Controls Drawer" },
                                                 { k: "Super + N",           v: "Open Notifications & Calendar Drawer" },
                                                 { k: "Super + ,",           v: "Open Settings" },
@@ -713,8 +697,8 @@ PanelWindow {
                                         if (c === "Sound") {
                                             return [
                                                 { k: "Default Output", v: root.sink ? (root.sink.description || root.sink.name) : "PipeWire Default Sink" },
-                                                { k: "Output Volume",  v: (root.sinkAudio ? Math.round(root.sinkAudio.volume * 100) : 0) + "%" },
-                                                { k: "Muted",          v: (root.sinkAudio && root.sinkAudio.muted) ? "Yes" : "No" }
+                                                { k: "Output Volume",  v: (root.sinkAudio && isFinite(root.sinkAudio.volume)) ? (Math.round(root.sinkAudio.volume * 100) + "%") : "n/a" },
+                                                { k: "Muted",          v: root.sinkAudio ? (root.sinkAudio.muted ? "Yes" : "No") : "n/a" }
                                             ];
                                         }
                                         if (c === "Power & battery") {
@@ -748,6 +732,8 @@ PanelWindow {
                                             color: Theme.textBone
                                             font.family: Theme.fontMono
                                             font.pixelSize: 12
+                                            Layout.maximumWidth: 360
+                                            elide: Text.ElideRight
                                             renderType: Text.NativeRendering
                                         }
                                     }

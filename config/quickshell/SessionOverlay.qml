@@ -24,6 +24,7 @@ PanelWindow {
         target: ShellState
         function onSessionOpenChanged() {
             if (ShellState.sessionOpen) {
+                root.focusedAction = 0;
                 root.cancelFocused = true;
                 sesKeys.forceActiveFocus();
             }

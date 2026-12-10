@@ -26,7 +26,7 @@ case "$cmd" in
         ;;
     text)
         [ -n "$id" ] || exit 1
-        printf '%s\t\n' "$id" | cliphist decode | head -c 4096
+        printf '%s\t\n' "$id" | cliphist decode | head -c 4096 || true
         ;;
     image)
         [ -n "$id" ] || exit 1

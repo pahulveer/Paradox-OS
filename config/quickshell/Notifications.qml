@@ -420,7 +420,7 @@ Item {
                 // Bottom Expandable Date / Calendar Card (matches PDF collapsed/expandable calendar)
                 Rectangle {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: ShellState.calendarExpanded ? 210 : 54
+                    Layout.preferredHeight: ShellState.calendarExpanded ? 280 : 54
                     radius: Theme.tileRadius
                     color: Theme.bgTile
                     border.width: 1
@@ -505,7 +505,7 @@ Item {
                             }
 
                             Repeater {
-                                model: 35
+                                model: 42
                                 delegate: Rectangle {
                                     required property int index
                                     readonly property int dayNum: index - parent.startOffset + 1
