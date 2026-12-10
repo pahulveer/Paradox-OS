@@ -5,10 +5,10 @@ import QtQuick.Layouts
 ApplicationWindow {
     id: win
     visible: true
-    width: 1120
-    height: 700
-    minimumWidth: 780
-    minimumHeight: 500
+    width: 920
+    height: 560
+    minimumWidth: 640
+    minimumHeight: 420
     title: "Rift — " + fileEngine.folderLabel(fileEngine.currentPath)
 
     // Live Moss-Dark / Chalk-Light design tokens
@@ -183,6 +183,11 @@ ApplicationWindow {
             Layout.preferredHeight: 42
             color: rail
 
+
+        MouseArea {
+            anchors.fill: parent
+            onPressed: win.startSystemMove()
+        }
             RowLayout {
                 anchors.fill: parent
                 anchors.leftMargin: 12
@@ -1262,5 +1267,21 @@ ApplicationWindow {
                 }
             }
         }
+    }
+
+    // Native Wayland edge & corner resize handles
+    Item {
+        anchors.fill: parent
+        z: 999
+
+        MouseArea { anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: parent.bottom; width: 5; cursorShape: Qt.SizeHorCursor; onPressed: win.startSystemResize(Qt.LeftEdge) }
+        MouseArea { anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom; width: 5; cursorShape: Qt.SizeHorCursor; onPressed: win.startSystemResize(Qt.RightEdge) }
+        MouseArea { anchors.top: parent.top; anchors.left: parent.left; anchors.right: parent.right; height: 5; cursorShape: Qt.SizeVerCursor; onPressed: win.startSystemResize(Qt.TopEdge) }
+        MouseArea { anchors.bottom: parent.bottom; anchors.left: parent.left; anchors.right: parent.right; height: 5; cursorShape: Qt.SizeVerCursor; onPressed: win.startSystemResize(Qt.BottomEdge) }
+
+        MouseArea { anchors.left: parent.left; anchors.top: parent.top; width: 10; height: 10; cursorShape: Qt.SizeFDiagCursor; onPressed: win.startSystemResize(Qt.LeftEdge | Qt.TopEdge) }
+        MouseArea { anchors.right: parent.right; anchors.top: parent.top; width: 10; height: 10; cursorShape: Qt.SizeBDiagCursor; onPressed: win.startSystemResize(Qt.RightEdge | Qt.TopEdge) }
+        MouseArea { anchors.left: parent.left; anchors.bottom: parent.bottom; width: 10; height: 10; cursorShape: Qt.SizeBDiagCursor; onPressed: win.startSystemResize(Qt.LeftEdge | Qt.BottomEdge) }
+        MouseArea { anchors.right: parent.right; anchors.bottom: parent.bottom; width: 10; height: 10; cursorShape: Qt.SizeFDiagCursor; onPressed: win.startSystemResize(Qt.RightEdge | Qt.BottomEdge) }
     }
 }

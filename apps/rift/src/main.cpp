@@ -9,6 +9,9 @@
 #include <QUrl>
 
 int main(int argc, char* argv[]) {
+    // Let Hyprland + hyprbars handle window framing cleanly on Wayland
+    qputenv("QT_WAYLAND_DISABLE_WINDOWDECORATION", "1");
+
     QGuiApplication app(argc, argv);
     app.setApplicationName("Rift");
     app.setOrganizationName("Paradox-OS");
@@ -16,6 +19,7 @@ int main(int argc, char* argv[]) {
     QQuickStyle::setStyle("Basic");
 
     QCommandLineParser parser;
+    app.setApplicationVersion("1.0");
     parser.addHelpOption();
     QCommandLineOption selectOpt("select", "Open parent directory and highlight file", "path");
     parser.addOption(selectOpt);

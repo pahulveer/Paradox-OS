@@ -378,3 +378,14 @@ hl.config({
         follow_mouse = 1,
     },
 })
+
+-- Paradox OS Rift Window Placement & Titlebar
+hl.window_rule({
+    name = "paradox-rift-window",
+    match = { class = "^(rift|Rift|paradox-files)$" },
+    float = true,
+    decorate = true,
+    ["hyprbars:no_bar"] = false,
+    size = { 920, 560 },
+    center = true,
+})
