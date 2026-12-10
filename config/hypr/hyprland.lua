@@ -298,7 +298,70 @@ if hl.plugin and hl.plugin.hyprbars then
     })
     hl.window_rule({
         name = "enable-hyprbars-ssd",
-        match = { class = "^(foot|footclient|paradox-tui|kitty|Alacritty|org\\.wezfurlong\\.wezterm|mpv|imv|feh|sxiv|nsxiv|zathura|qt5ct|qt6ct|.*\\.exe)$" },
+        match = { class = "^(foot|footclient|paradox-tui|kitty|Alacritty|org\\.wezfurlong\\.wezterm|mpv|imv|feh|sxiv|nsxiv|zathura|qt5ct|qt6ct|.*[Ss]wappy.*|.*\\.exe)$" },
         ["hyprbars:no_bar"] = false,
     })
 end
+
+-- Paradox OS Zero-Lag Drag & Universal Titlebars
+hl.config({
+    general = {
+        snap = { enabled = false },
+    },
+    misc = {
+        animate_manual_resizes = false,
+        animate_mouse_windowdragging = false,
+    },
+    decoration = {
+        active_opacity = 1.0,
+        inactive_opacity = 1.0,
+        shadow = { enabled = false },
+        blur = { enabled = false },
+    },
+    cursor = {
+        no_hardware_cursors = 1,
+    },
+    plugin = {
+        hyprbars = {
+            bar_blur = false,
+        },
+    },
+})
+
+-- Use native Hyprland 0.55+ Lua animation API and disable drag/move interpolation
+hl.curve("paradoxSnap", { type = "bezier", points = { { 0.22, 1.0 }, { 0.36, 1.0 } } })
+hl.animation({ leaf = "windowsIn",   enabled = true,  speed = 2.4, bezier = "paradoxSnap", style = "popin 90%" })
+hl.animation({ leaf = "windowsOut",  enabled = true,  speed = 2.0, bezier = "paradoxSnap", style = "popin 92%" })
+hl.animation({ leaf = "windowsMove", enabled = false })
+hl.animation({ leaf = "border",      enabled = false })
+hl.animation({ leaf = "borderangle", enabled = false })
+hl.animation({ leaf = "fade",        enabled = true,  speed = 2.0, bezier = "paradoxSnap" })
+hl.animation({ leaf = "workspaces",  enabled = true,  speed = 2.5, bezier = "paradoxSnap", style = "slide" })
+hl.animation({ leaf = "layers",      enabled = true,  speed = 2.0, bezier = "paradoxSnap", style = "fade" })
+
+-- Enforce titlebars (hyprbars) and prevent oversized apps from hiding their titlebar off-screen
+hl.window_rule({
+    name = "paradox-force-decorate",
+    match = { class = "^(.*)$" },
+    decorate = true,
+    opaque = true,
+})
+
+hl.window_rule({
+    name = "paradox-swappy-bounds",
+    match = { class = "^(.*[Ss]wappy.*)$" },
+    float = true,
+    decorate = true,
+    size = { 960, 640 },
+    center = true,
+})
+
+-- Keep newly opened floating windows safely below the top bar
+hl.window_rule({
+    name = "paradox-loupe-bounds",
+    match = { class = "^(org\\.gnome\\.Loupe|org\\.gnome\\.Papers|org\\.gnome\\.Evince)$" },
+    float = true,
+    decorate = true,
+    size = { 980, 660 },
+    center = true,
+})
