@@ -256,3 +256,6 @@ hl.bind("SUPER + SHIFT + R", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.local/bin/p
 
 -- Load Paradox OS Universal Window & Titlebar System (applies to ALL apps)
 dofile(os.getenv("HOME") .. "/Paradox-OS/config/hypr/window-system.lua")
+
+-- Paradox OS Nexus Hub
+hl.bind("SUPER + I", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.local/bin/nexus"))

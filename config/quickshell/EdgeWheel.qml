@@ -157,7 +157,7 @@ PanelWindow {
         const id = modes[activeIndex].id;
         if (id === "audio") {
             ShellState.closeWheel();
-            Quickshell.execDetached(["pavucontrol"]);
+            Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/nexus", "--page=audio"]);
         } else if (id === "media") {
             Quickshell.execDetached(["playerctl", "play-pause"]);
         } else if (id === "windows") {
