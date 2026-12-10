@@ -1,3 +1,4 @@
+#include "ParadoxApp.h"
 #include "FileEngine.h"
 
 #include <QCommandLineParser>
@@ -9,6 +10,7 @@
 #include <QUrl>
 
 int main(int argc, char* argv[]) {
+    Paradox::initGraphics();
     // Let Hyprland + hyprbars handle window framing cleanly on Wayland
     qputenv("QT_WAYLAND_DISABLE_WINDOWDECORATION", "1");
 
@@ -36,6 +38,7 @@ int main(int argc, char* argv[]) {
     }
 
     QQmlApplicationEngine engine;
+    Paradox::configureEngine(engine);
     engine.rootContext()->setContextProperty("fileEngine", &fileEngine);
     engine.rootContext()->setContextProperty("fileModel", fileEngine.model());
 

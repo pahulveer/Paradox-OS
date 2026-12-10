@@ -1,3 +1,4 @@
+#include "ParadoxApp.h"
 #include "PulseEngine.h"
 
 #include <QDir>
@@ -8,6 +9,7 @@
 #include <QUrl>
 
 int main(int argc, char* argv[]) {
+    Paradox::initGraphics();
     qputenv("QT_WAYLAND_DISABLE_WINDOWDECORATION", "1");
 
     QGuiApplication app(argc, argv);
@@ -18,6 +20,7 @@ int main(int argc, char* argv[]) {
 
     PulseEngine pulseEngine;
     QQmlApplicationEngine engine;
+    Paradox::configureEngine(engine);
     engine.rootContext()->setContextProperty("pulseEngine", &pulseEngine);
     engine.rootContext()->setContextProperty("processModel", pulseEngine.model());
 

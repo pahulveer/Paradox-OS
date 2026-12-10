@@ -48,8 +48,14 @@ ln -sfn "$REPO/bin/paradox-winctl" "$HOME/.local/bin/paradox-winctl"
 ln -sfn "$REPO/bin/paradox-ws" "$HOME/.local/bin/paradox-ws"
 ln -sfn "$REPO/bin/paradox-appctl" "$HOME/.local/bin/paradox-appctl"
 ln -sfn "$REPO/bin/paradox-shutter" "$HOME/.local/bin/paradox-shutter"
+mkdir -p "$HOME/.config/environment.d"
+ln -sfn "$REPO/config/environment.d/paradox-render.conf" "$HOME/.config/environment.d/paradox-render.conf"
 ln -sfn "$REPO/bin/paradox-shutter" "$HOME/.local/bin/shutter"
+mkdir -p "$HOME/.config/environment.d"
+ln -sfn "$REPO/config/environment.d/paradox-render.conf" "$HOME/.config/environment.d/paradox-render.conf"
 ln -sfn "$REPO/bin/paradox-shutter" "$HOME/.local/bin/paradox-shot"
+mkdir -p "$HOME/.config/environment.d"
+ln -sfn "$REPO/config/environment.d/paradox-render.conf" "$HOME/.config/environment.d/paradox-render.conf"
 
 # Keep repo immutable: qt6ct/qt5ct point to ~/.config/paradox/qt-active.conf managed by paradox-theme-sync
 

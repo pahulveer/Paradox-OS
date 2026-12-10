@@ -422,3 +422,11 @@ hl.window_rule({
 hl.bind("Print", hl.dsp.exec_cmd("qs ipc call shutter toggle"))
 hl.bind("SUPER + SHIFT + S", hl.dsp.exec_cmd("qs ipc call shutter toggle"))
 hl.bind("SUPER + SHIFT + R", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.local/bin/paradox-shutter rec-screen --audio=system"))
+
+-- Paradox OS Universal Graphics & Antialiasing (Applies to ALL Qt6/QML/Wayland Apps)
+hl.env("QT_QPA_PLATFORM", "wayland")
+hl.env("QT_WAYLAND_DISABLE_WINDOWDECORATION", "1")
+hl.env("QT_SCALE_FACTOR_ROUNDING_POLICY", "PassThrough")
+hl.env("QSG_ANTIALIASING_METHOD", "msaa")
+hl.env("LANG", "en_US.UTF-8")
+hl.env("LC_CTYPE", "en_US.UTF-8")

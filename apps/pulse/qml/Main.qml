@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import ParadoxUI 1.0
 import QtQuick.Shapes
 
 ApplicationWindow {
@@ -17,7 +18,7 @@ ApplicationWindow {
     readonly property color rail:     light ? "#ECE9E1" : "#111715"
     readonly property color surface:  light ? "#E6E3DA" : "#161E1B"
     readonly property color elevated: light ? "#DDD9CE" : "#1E2824"
-    readonly property color border:   light ? "#D4CFC2" : "#222E29"
+    readonly property color stroke:   light ? "#D4CFC2" : "#222E29"
     readonly property color fg:       light ? "#141917" : "#ECEAE4"
     readonly property color muted:    light ? "#636D68" : "#7F8E87"
     readonly property color accent:   light ? "#C96A44" : "#EFA27A"
@@ -67,6 +68,8 @@ ApplicationWindow {
                     Item {
                         width: 18; height: 18; anchors.verticalCenter: parent.verticalCenter
                         Shape {
+        preferredRendererType: Shape.CurveRenderer
+        
                             width: 24; height: 24
                             transform: Scale { xScale: 0.75; yScale: 0.75 }
                             ShapePath {
@@ -86,7 +89,7 @@ ApplicationWindow {
                 // Segmented Tab Switcher
                 Rectangle {
                     height: 30; width: tabRow.implicitWidth + 8; radius: 8
-                    color: bg; border.width: 1; border.color: border
+                    color: bg; antialiasing: true; border.pixelAligned: false; border.width: 1; border.color: stroke
                     Row {
                         id: tabRow
                         anchors.centerIn: parent
@@ -132,7 +135,7 @@ ApplicationWindow {
                         delegate: Rectangle {
                             required property var modelData
                             height: 26; width: statRow.implicitWidth + 16; radius: 7
-                            color: surface; border.width: 1; border.color: border
+                            color: surface; antialiasing: true; border.pixelAligned: false; border.width: 1; border.color: stroke
                             Row {
                                 id: statRow; anchors.centerIn: parent; spacing: 6
                                 Text { text: modelData.k; font.family: "JetBrains Mono"; font.pixelSize: 10; color: muted }
@@ -143,7 +146,7 @@ ApplicationWindow {
                 }
             }
 
-            Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: border }
+            Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: stroke }
         }
 
         // TAB 0: PROCESSES
@@ -161,8 +164,8 @@ ApplicationWindow {
 
                     Rectangle {
                         Layout.fillWidth: true; Layout.preferredHeight: 30; radius: 8
-                        color: surface; border.width: 1
-                        border.color: searchInput.activeFocus ? accent : border
+                        color: surface; antialiasing: true; border.pixelAligned: false; border.width: 1
+                        border.color: searchInput.activeFocus ? accent : stroke
                         TextInput {
                             id: searchInput
                             anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10
@@ -193,7 +196,7 @@ ApplicationWindow {
                             readonly property bool active: pulseEngine.sortBy === modelData.id
                             height: 28; width: sLbl.implicitWidth + 18; radius: 7
                             color: active ? elevated : surface
-                            border.width: 1; border.color: active ? accent : border
+                            antialiasing: true; border.pixelAligned: false; border.width: 1; border.color: active ? accent : stroke
                             Text {
                                 id: sLbl; anchors.centerIn: parent
                                 text: modelData.label
@@ -207,7 +210,7 @@ ApplicationWindow {
                         }
                     }
                 }
-                Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: border; opacity: 0.6 }
+                Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: stroke; opacity: 0.6 }
             }
 
             // Column Headers
@@ -222,7 +225,7 @@ ApplicationWindow {
                     Text { Layout.preferredWidth: 66; horizontalAlignment: Text.AlignRight; text: "CPU"; font.family: "JetBrains Mono"; font.pixelSize: 10; color: muted }
                     Text { Layout.preferredWidth: 78; horizontalAlignment: Text.AlignRight; text: "MEMORY"; font.family: "JetBrains Mono"; font.pixelSize: 10; color: muted }
                 }
-                Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: border }
+                Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: stroke }
             }
 
             // Process List
@@ -308,7 +311,7 @@ ApplicationWindow {
 
                 ScrollBar.vertical: ScrollBar {
                     policy: ScrollBar.AsNeeded; width: 6
-                    contentItem: Rectangle { implicitWidth: 4; radius: 2; color: border }
+                    contentItem: Rectangle { implicitWidth: 4; radius: 2; color: stroke }
                     background: Item {}
                 }
             }
@@ -317,7 +320,7 @@ ApplicationWindow {
             Rectangle {
                 visible: selectedPid > 0
                 Layout.fillWidth: true; Layout.preferredHeight: 46; color: surface
-                Rectangle { anchors.top: parent.top; width: parent.width; height: 1; color: border }
+                Rectangle { anchors.top: parent.top; width: parent.width; height: 1; color: stroke }
 
                 RowLayout {
                     anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 14; spacing: 8
@@ -378,14 +381,14 @@ ApplicationWindow {
 
                 Repeater {
                     model: [
-                        { title: "PROCESSOR", value: Math.round(pulseEngine.cpuPercent) + "%", sub: pulseEngine.coreCount + " logical cores  ·  Load " + pulseEngine.loadText, hist: pulseEngine.cpuHistory, col: accent },
-                        { title: "MEMORY", value: pulseEngine.memUsedText + " / " + pulseEngine.memTotalText, sub: Math.round(pulseEngine.memPercent) + "% allocated  ·  Swap " + pulseEngine.swapText, hist: pulseEngine.memHistory, col: moss },
+                        { title: "PROCESSOR", value: Math.round(pulseEngine.cpuPercent) + "%", sub: pulseEngine.coreCount + " logical cores  \u00B7  Load " + pulseEngine.loadText, hist: pulseEngine.cpuHistory, col: accent },
+                        { title: "MEMORY", value: pulseEngine.memUsedText + " / " + pulseEngine.memTotalText, sub: Math.round(pulseEngine.memPercent) + "% allocated  \u00B7  Swap " + pulseEngine.swapText, hist: pulseEngine.memHistory, col: moss },
                         { title: "NETWORK I/O", value: "↓ " + pulseEngine.netDownText + "   ↑ " + pulseEngine.netUpText, sub: "Active interfaces (excluding loopback)", hist: pulseEngine.netHistory, col: slate }
                     ]
                     delegate: Rectangle {
                         required property var modelData
                         Layout.fillWidth: true; Layout.preferredHeight: 144; radius: 12
-                        color: surface; border.width: 1; border.color: border
+                        color: surface; antialiasing: true; border.pixelAligned: false; border.width: 1; border.color: stroke
 
                         ColumnLayout {
                             anchors.fill: parent; anchors.margins: 14; spacing: 10
@@ -398,7 +401,7 @@ ApplicationWindow {
                             // 48-column precision stepped bar oscilloscope
                             Rectangle {
                                 Layout.fillWidth: true; Layout.fillHeight: true; radius: 8
-                                color: bg; border.width: 1; border.color: border
+                                color: bg; antialiasing: true; border.pixelAligned: false; border.width: 1; border.color: stroke
                                 Row {
                                     anchors.fill: parent; anchors.margins: 8
                                     spacing: 3
@@ -443,12 +446,12 @@ ApplicationWindow {
                     Text { text: "LISTENING TCP & UDP SOCKETS"; font.family: "JetBrains Mono"; font.pixelSize: 10; font.letterSpacing: 1.4; color: muted }
                     Item { Layout.fillWidth: true }
                     Rectangle {
-                        height: 26; width: 76; radius: 7; color: surface; border.width: 1; border.color: border
+                        height: 26; width: 76; radius: 7; color: surface; antialiasing: true; border.pixelAligned: false; border.width: 1; border.color: stroke
                         Text { anchors.centerIn: parent; text: "Refresh"; font.family: "Manrope"; font.pixelSize: 11; color: fg }
                         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: pulseEngine.refreshPorts() }
                     }
                 }
-                Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: border }
+                Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: stroke }
             }
 
             ListView {
@@ -465,7 +468,7 @@ ApplicationWindow {
                     RowLayout {
                         anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 16; spacing: 12
                         Rectangle {
-                            width: 44; height: 20; radius: 5; color: surface; border.width: 1; border.color: border
+                            width: 44; height: 20; radius: 5; color: surface; antialiasing: true; border.pixelAligned: false; border.width: 1; border.color: stroke
                             Text { anchors.centerIn: parent; text: modelData.proto; font.family: "JetBrains Mono"; font.pixelSize: 10; font.bold: true; color: slate }
                         }
                         Text { Layout.preferredWidth: 74; text: ":" + modelData.port; font.family: "JetBrains Mono"; font.pixelSize: 12; font.bold: true; color: accent }
@@ -473,7 +476,7 @@ ApplicationWindow {
                         Text { Layout.fillWidth: true; text: modelData.name + (modelData.pid > 0 ? ("  (PID " + modelData.pid + ")") : ""); textFormat: Text.PlainText; font.family: "Manrope"; font.pixelSize: 12; color: fg }
                         Rectangle {
                             visible: modelData.pid > 0
-                            width: 68; height: 24; radius: 6; color: surface; border.width: 1; border.color: danger
+                            width: 68; height: 24; radius: 6; color: surface; antialiasing: true; border.pixelAligned: false; border.width: 1; border.color: danger
                             Text { anchors.centerIn: parent; text: "Kill"; font.family: "Manrope"; font.pixelSize: 11; font.bold: true; color: danger }
                             MouseArea {
                                 anchors.fill: parent; cursorShape: Qt.PointingHandCursor
@@ -488,10 +491,10 @@ ApplicationWindow {
         // Bottom Status Strip
         Rectangle {
             Layout.fillWidth: true; Layout.preferredHeight: 24; color: rail
-            Rectangle { anchors.top: parent.top; width: parent.width; height: 1; color: border }
+            Rectangle { anchors.top: parent.top; width: parent.width; height: 1; color: stroke }
             RowLayout {
                 anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12
-                Text { text: pulseEngine.procCount + " processes  ·  Uptime " + pulseEngine.uptimeText; font.family: "JetBrains Mono"; font.pixelSize: 10; color: muted }
+                Text { text: pulseEngine.procCount + " processes  \u00B7  Uptime " + pulseEngine.uptimeText; font.family: "JetBrains Mono"; font.pixelSize: 10; color: muted }
                 Item { Layout.fillWidth: true }
                 Text { text: pulseEngine.statusText; textFormat: Text.PlainText; font.family: "JetBrains Mono"; font.pixelSize: 10; color: moss }
             }

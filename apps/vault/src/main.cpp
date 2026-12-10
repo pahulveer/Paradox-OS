@@ -1,3 +1,4 @@
+#include "ParadoxApp.h"
 #include "VaultEngine.h"
 
 #include <QDir>
@@ -8,6 +9,7 @@
 #include <QUrl>
 
 int main(int argc, char* argv[]) {
+    Paradox::initGraphics();
     qputenv("QT_WAYLAND_DISABLE_WINDOWDECORATION", "1");
 
     QGuiApplication app(argc, argv);
@@ -18,6 +20,7 @@ int main(int argc, char* argv[]) {
 
     VaultEngine vaultEngine;
     QQmlApplicationEngine engine;
+    Paradox::configureEngine(engine);
     engine.rootContext()->setContextProperty("vaultEngine", &vaultEngine);
 
     const QString qmlPath = QDir::homePath() + "/Paradox-OS/apps/vault/qml/Main.qml";

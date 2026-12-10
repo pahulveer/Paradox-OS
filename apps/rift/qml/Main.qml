@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import ParadoxUI 1.0
 
 ApplicationWindow {
     id: win
@@ -17,7 +18,7 @@ ApplicationWindow {
     readonly property color rail:      light ? "#ECE9E1" : "#111715"
     readonly property color surface:   light ? "#E6E3DA" : "#161E1B"
     readonly property color elevated:  light ? "#DDD9CE" : "#1E2824"
-    readonly property color border:    light ? "#D4CFC2" : "#222E29"
+    readonly property color stroke:    light ? "#D4CFC2" : "#222E29"
     readonly property color fg:        light ? "#141917" : "#ECEAE4"
     readonly property color muted:     light ? "#636D68" : "#7F8E87"
     readonly property color accent:    light ? "#C96A44" : "#EFA27A"
@@ -231,8 +232,8 @@ ApplicationWindow {
                                 radius: 7
                                 anchors.verticalCenter: parent.verticalCenter
                                 color: isCur ? surface : (tMa.containsMouse ? elevated : "transparent")
-                                border.width: isCur ? 1 : 0
-                                border.color: border
+                                antialiasing: true; border.pixelAligned: false; border.width: isCur ? 1 : 0
+                                border.color: stroke
 
                                 MouseArea {
                                     id: tMa
@@ -322,7 +323,7 @@ ApplicationWindow {
                 }
             }
 
-            Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: border; opacity: 0.7 }
+            Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: stroke; opacity: 0.7 }
         }
 
         // ROW 2: Sleek Navigation + Click-to-Edit Path Bar + Filter
@@ -366,8 +367,8 @@ ApplicationWindow {
                     Layout.preferredHeight: 30
                     radius: 8
                     color: surface
-                    border.width: 1
-                    border.color: editingPath ? accent : border
+                    antialiasing: true; border.pixelAligned: false; border.width: 1
+                    border.color: editingPath ? accent : stroke
                     clip: true
 
                     // Click empty area to edit path directly
@@ -456,8 +457,8 @@ ApplicationWindow {
                     Layout.preferredHeight: 30
                     radius: 8
                     color: surface
-                    border.width: 1
-                    border.color: filterInput.activeFocus ? accent : border
+                    antialiasing: true; border.pixelAligned: false; border.width: 1
+                    border.color: filterInput.activeFocus ? accent : stroke
 
                     RowLayout {
                         anchors.fill: parent
@@ -499,7 +500,7 @@ ApplicationWindow {
                 }
             }
 
-            Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: border; opacity: 0.7 }
+            Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: stroke; opacity: 0.7 }
         }
 
         // ROW 3: 3-Zone Workspace
@@ -569,7 +570,7 @@ ApplicationWindow {
                         }
                     }
 
-                    Rectangle { Layout.fillWidth: true; height: 1; color: border; opacity: 0.6; Layout.topMargin: 8; Layout.bottomMargin: 6 }
+                    Rectangle { Layout.fillWidth: true; height: 1; color: stroke; opacity: 0.6; Layout.topMargin: 8; Layout.bottomMargin: 6 }
 
                     Text {
                         text: "STORAGE"
@@ -666,8 +667,8 @@ ApplicationWindow {
                     Rectangle {
                         Layout.fillWidth: true; Layout.preferredHeight: 34; radius: 8
                         color: fileEngine.showHidden ? surface : (hMa.containsMouse ? surface : "transparent")
-                        border.width: 1
-                        border.color: fileEngine.showHidden ? accent : border
+                        antialiasing: true; border.pixelAligned: false; border.width: 1
+                        border.color: fileEngine.showHidden ? accent : stroke
 
                         RowLayout {
                             anchors.fill: parent
@@ -695,7 +696,7 @@ ApplicationWindow {
                     }
                 }
 
-                Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: border; opacity: 0.7 }
+                Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: stroke; opacity: 0.7 }
             }
 
             // Center File Canvas (Keyboard + Mouse Side-Button Navigation)
@@ -761,7 +762,7 @@ ApplicationWindow {
                         height: 36
                         radius: 8
                         color: isSelected ? surface : (rowMa.containsMouse ? rail : "transparent")
-                        border.width: isSelected ? 1 : 0
+                        antialiasing: true; border.pixelAligned: false; border.width: isSelected ? 1 : 0
                         border.color: accent
 
                         RowLayout {
@@ -835,7 +836,7 @@ ApplicationWindow {
                     ScrollBar.vertical: ScrollBar {
                         policy: ScrollBar.AsNeeded
                         width: 6
-                        contentItem: Rectangle { implicitWidth: 4; radius: 2; color: border }
+                        contentItem: Rectangle { implicitWidth: 4; radius: 2; color: stroke }
                         background: Item {}
                     }
                 }
@@ -868,7 +869,7 @@ ApplicationWindow {
                             anchors.fill: parent; anchors.margins: 4
                             radius: 10
                             color: isSelected ? surface : (gMa.containsMouse ? rail : "transparent")
-                            border.width: isSelected ? 1 : 0
+                            antialiasing: true; border.pixelAligned: false; border.width: isSelected ? 1 : 0
                             border.color: accent
 
                             ColumnLayout {
@@ -933,7 +934,7 @@ ApplicationWindow {
                     ScrollBar.vertical: ScrollBar {
                         policy: ScrollBar.AsNeeded
                         width: 6
-                        contentItem: Rectangle { implicitWidth: 4; radius: 2; color: border }
+                        contentItem: Rectangle { implicitWidth: 4; radius: 2; color: stroke }
                         background: Item {}
                     }
                 }
@@ -951,12 +952,12 @@ ApplicationWindow {
                             anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 14; spacing: 10
                             RiftIcon { name: "trash"; size: 16; color: danger }
                             Text {
-                                text: "TRASH VAULT  ·  " + fileEngine.trashCount + " items"
+                                text: "TRASH VAULT  \u00B7  " + fileEngine.trashCount + " items"
                                 font.family: "JetBrains Mono"; font.pixelSize: 11; font.bold: true; color: fg
                             }
                             Item { Layout.fillWidth: true }
                             Rectangle {
-                                height: 26; width: 92; radius: 7; color: bg; border.width: 1; border.color: border
+                                height: 26; width: 92; radius: 7; color: bg; antialiasing: true; border.pixelAligned: false; border.width: 1; border.color: stroke
                                 Text { anchors.centerIn: parent; text: "Back to Files"; font.family: "Manrope"; font.pixelSize: 11; color: fg }
                                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: fileEngine.closeTrash() }
                             }
@@ -967,7 +968,7 @@ ApplicationWindow {
                                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: fileEngine.emptyTrash() }
                             }
                         }
-                        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: border }
+                        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: stroke }
                     }
 
                     ListView {
@@ -990,12 +991,12 @@ ApplicationWindow {
                                 Text { text: modelData.sizeText; font.family: "JetBrains Mono"; font.pixelSize: 11; color: muted }
                                 Text { text: modelData.deletedAt; font.family: "JetBrains Mono"; font.pixelSize: 10; color: muted }
                                 Rectangle {
-                                    height: 24; width: 64; radius: 6; color: surface; border.width: 1; border.color: moss
+                                    height: 24; width: 64; radius: 6; color: surface; antialiasing: true; border.pixelAligned: false; border.width: 1; border.color: moss
                                     Text { anchors.centerIn: parent; text: "Restore"; font.family: "Manrope"; font.pixelSize: 11; font.bold: true; color: moss }
                                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: fileEngine.restoreTrashItem(modelData.trashName) }
                                 }
                                 Rectangle {
-                                    height: 24; width: 58; radius: 6; color: surface; border.width: 1; border.color: danger
+                                    height: 24; width: 58; radius: 6; color: surface; antialiasing: true; border.pixelAligned: false; border.width: 1; border.color: danger
                                     Text { anchors.centerIn: parent; text: "Delete"; font.family: "Manrope"; font.pixelSize: 11; font.bold: true; color: danger }
                                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: fileEngine.deleteTrashItem(modelData.trashName) }
                                 }
@@ -1029,7 +1030,7 @@ ApplicationWindow {
                 Layout.fillHeight: true
                 color: rail
 
-                Rectangle { anchors.left: parent.left; width: 1; height: parent.height; color: border; opacity: 0.7 }
+                Rectangle { anchors.left: parent.left; width: 1; height: parent.height; color: stroke; opacity: 0.7 }
 
                 ColumnLayout {
                     anchors.fill: parent
@@ -1047,7 +1048,7 @@ ApplicationWindow {
                         Layout.preferredHeight: 164
                         radius: 10
                         color: bg
-                        border.width: 1; border.color: border
+                        antialiasing: true; border.pixelAligned: false; border.width: 1; border.color: stroke
                         clip: true
 
                         Image {
@@ -1106,7 +1107,7 @@ ApplicationWindow {
                         }
 
                         Text {
-                            text: (inspected.ext || "") + "  ·  " + (inspected.sizeText || "") + (inspected.imageDims ? ("  ·  " + inspected.imageDims) : "")
+                            text: (inspected.ext || "") + "  \u00B7  " + (inspected.sizeText || "") + (inspected.imageDims ? ("  \u00B7  " + inspected.imageDims) : "")
                             font.family: "JetBrains Mono"; font.pixelSize: 11; color: accent
                         }
 
@@ -1146,7 +1147,7 @@ ApplicationWindow {
                         Rectangle {
                             visible: Boolean(inspected.isArchive)
                             Layout.fillWidth: true; Layout.preferredHeight: 30; radius: 8
-                            color: surface; border.width: 1; border.color: moss
+                            color: surface; antialiasing: true; border.pixelAligned: false; border.width: 1; border.color: moss
                             Text {
                                 anchors.centerIn: parent
                                 text: fileEngine.archiveBusy ? "Extracting..." : "Extract Archive"
@@ -1201,11 +1202,11 @@ ApplicationWindow {
             Layout.fillWidth: true
             Layout.preferredHeight: 24
             color: rail
-            Rectangle { anchors.top: parent.top; width: parent.width; height: 1; color: border; opacity: 0.7 }
+            Rectangle { anchors.top: parent.top; width: parent.width; height: 1; color: stroke; opacity: 0.7 }
             RowLayout {
                 anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12
                 Text {
-                    text: fileEngine.itemCount + " items" + (fileEngine.hasClipboard ? (fileEngine.clipboardIsCut ? "  ·  Cut ready" : "  ·  Copy ready") : "")
+                    text: fileEngine.itemCount + " items" + (fileEngine.hasClipboard ? (fileEngine.clipboardIsCut ? "  \u00B7  Cut ready" : "  \u00B7  Copy ready") : "")
                     font.family: "JetBrains Mono"; font.pixelSize: 10; color: muted
                 }
                 Item { Layout.fillWidth: true }
@@ -1222,7 +1223,7 @@ ApplicationWindow {
     Popup {
         id: ctxMenu
         width: 192; padding: 6
-        background: Rectangle { color: surface; radius: 10; border.width: 1; border.color: border }
+        background: Rectangle { color: surface; radius: 10; antialiasing: true; border.pixelAligned: false; border.width: 1; border.color: stroke }
 
         ColumnLayout {
             width: parent.width; spacing: 2
@@ -1287,7 +1288,7 @@ ApplicationWindow {
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
         background: Rectangle {
             color: surface; radius: 12
-            border.width: 1; border.color: accent
+            antialiasing: true; border.pixelAligned: false; border.width: 1; border.color: accent
         }
 
         ColumnLayout {
@@ -1311,7 +1312,7 @@ ApplicationWindow {
 
             Rectangle {
                 Layout.fillWidth: true; Layout.preferredHeight: 36; radius: 8
-                color: bg; border.width: 1; border.color: authError.length > 0 ? danger : border
+                color: bg; antialiasing: true; border.pixelAligned: false; border.width: 1; border.color: authError.length > 0 ? danger : stroke
                 TextInput {
                     id: authInput
                     anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10
@@ -1361,7 +1362,7 @@ ApplicationWindow {
         id: promptModal
         anchors.centerIn: parent
         width: 340; modal: true; padding: 16
-        background: Rectangle { color: surface; radius: 12; border.width: 1; border.color: accent }
+        background: Rectangle { color: surface; radius: 12; antialiasing: true; border.pixelAligned: false; border.width: 1; border.color: accent }
 
         ColumnLayout {
             width: parent.width; spacing: 10
@@ -1371,7 +1372,7 @@ ApplicationWindow {
             }
             Rectangle {
                 Layout.fillWidth: true; Layout.preferredHeight: 34; radius: 8
-                color: bg; border.width: 1; border.color: border
+                color: bg; antialiasing: true; border.pixelAligned: false; border.width: 1; border.color: stroke
                 TextInput {
                     id: modalInput
                     anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10

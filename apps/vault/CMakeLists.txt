@@ -20,3 +20,5 @@ target_link_libraries(vault PRIVATE
     Qt6::Quick
     Qt6::QuickControls2
 )
+
+target_include_directories(vault PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../lib/paradox-ui/include")
