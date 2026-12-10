@@ -144,9 +144,9 @@ Item {
                         anchors.centerIn: parent
                         height: 28
                         width: lockTopClk.implicitWidth + 24
-                        radius: 14
+                        radius: Math.min(14, Theme.capsuleRadius)
                         color: Theme.bgDockGlass
-                        border.width: 1; border.color: Theme.borderHairline
+                        border.width: Theme.borderWidth; border.color: Theme.borderHairline
                         Text {
                             id: lockTopClk
                             anchors.centerIn: parent
@@ -164,9 +164,9 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         height: 28
                         width: stLockRow.implicitWidth + 22
-                        radius: 14
+                        radius: Math.min(14, Theme.capsuleRadius)
                         color: Theme.bgDockGlass
-                        border.width: 1; border.color: Theme.borderHairline
+                        border.width: Theme.borderWidth; border.color: Theme.borderHairline
                         RowLayout {
                             id: stLockRow
                             anchors.centerIn: parent
@@ -231,7 +231,7 @@ Item {
                     Rectangle {
                         Layout.preferredWidth: 288
                         Layout.preferredHeight: 42
-                        radius: 21
+                        radius: Math.min(21, Theme.capsuleRadius)
                         color: Theme.surfaceChalkBright
                         border.width: root.errorText.length > 0 ? 2 : 1
                         border.color: root.errorText.length > 0 ? Theme.accentCoral : Theme.borderSubtle
@@ -281,7 +281,7 @@ Item {
                             }
 
                             Rectangle {
-                                width: 28; height: 28; radius: 14
+                                width: 28; height: 28; radius: Math.min(14, Theme.capsuleRadius)
                                 color: eyeM.containsMouse ? "#161D3029" : "transparent"
                                 SvgIcon {
                                     anchors.centerIn: parent
@@ -302,7 +302,7 @@ Item {
                             }
 
                             Rectangle {
-                                width: 30; height: 30; radius: 15
+                                width: 30; height: 30; radius: Math.min(15, Theme.capsuleRadius)
                                 color: subM.containsMouse ? Theme.accentSoft : Theme.accent
                                 Text {
                                     anchors.centerIn: parent
@@ -441,7 +441,7 @@ Item {
                     height: pwrList.implicitHeight + 16
                     radius: Theme.cardRadius
                     color: Theme.bgPanelGlass
-                    border.width: 1
+                    border.width: Theme.borderWidth
                     border.color: Theme.borderHairline
 
                     ColumnLayout {

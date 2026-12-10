@@ -50,6 +50,7 @@ class NexusEngine : public QObject {
     Q_PROPERTY(int nightLightTemp READ nightLightTemp NOTIFY displayChanged)
 
     // Personalization
+    Q_PROPERTY(QString activeRealm READ activeRealm NOTIFY personalizationChanged)
     Q_PROPERTY(QString activeWallpaper READ activeWallpaper NOTIFY personalizationChanged)
     Q_PROPERTY(QVariantList wallpapers READ wallpapers NOTIFY personalizationChanged)
     Q_PROPERTY(int gapsIn READ gapsIn NOTIFY personalizationChanged)
@@ -122,6 +123,7 @@ public:
     bool nightLightActive() const { return m_nightLight; }
     int nightLightTemp() const { return m_nightTemp; }
 
+    QString activeRealm() const { return m_activeRealm; }
     QString activeWallpaper() const { return m_activeWallpaper; }
     QVariantList wallpapers() const { return m_wallpapers; }
     int gapsIn() const { return m_gapsIn; }
@@ -196,6 +198,7 @@ public:
 
     // Personalization
     Q_INVOKABLE void refreshPersonalization();
+    Q_INVOKABLE void setRealm(const QString& realmId);
     Q_INVOKABLE void setThemeMode(bool light);
     Q_INVOKABLE void applyWallpaper(const QString& path);
     Q_INVOKABLE void setWindowGeometry(int gapsIn, int gapsOut, int radius, int border);
@@ -287,6 +290,7 @@ private:
     int m_nightTemp = 4200;
 
     // Personalization
+    QString m_activeRealm = "moss";
     QString m_activeWallpaper;
     QVariantList m_wallpapers;
     int m_gapsIn = 6;

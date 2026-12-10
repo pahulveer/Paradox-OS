@@ -28,6 +28,71 @@ Singleton {
     property bool calendarExpanded: false
 
     // --- Persisted Theme & Preference States (via FileView + JsonAdapter) ---
+    readonly property string realmBin: (Quickshell.env("HOME") || "/home/creberus") + "/.local/bin/paradox-realm"
+    property string realmId: "moss"
+    property string realmName: "Moss"
+    property string realmTagline: "Organic Sanctuary"
+    property bool realmLight: false
+    property int realmCardRadius: 12
+    property int realmPillRadius: 8
+    property int realmBorderWidth: 1
+    property bool realmSpecularRim: false
+    property string realmWallpaper: ""
+    property var realmPalette: ({
+        bg: "#0D1210",
+        rail: "#111715",
+        surface: "#161E1B",
+        elevated: "#1E2824",
+        stroke: "#222E29",
+        fg: "#ECEAE4",
+        muted: "#7F8E87",
+        accent: "#EFA27A",
+        accentFg: "#0D1210",
+        moss: "#8FB89F",
+        slate: "#86AAB8",
+        danger: "#D47A6A"
+    })
+
+    function setRealm(id): void {
+        if (!id) return;
+        Quickshell.execDetached([realmBin, "set", String(id).toLowerCase()]);
+    }
+    function nextRealm(): void {
+        Quickshell.execDetached([realmBin, "next"]);
+    }
+    function prevRealm(): void {
+        Quickshell.execDetached([realmBin, "prev"]);
+    }
+    function togglePolarity(): void {
+        Quickshell.execDetached([realmBin, "polarity", "toggle"]);
+    }
+
+    FileView {
+        id: realmStateFile
+        path: (Quickshell.env("HOME") || "/home/creberus") + "/.config/paradox/realm.json"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: {
+            try {
+                const d = JSON.parse(text());
+                if (d.id) root.realmId = d.id;
+                if (d.name) {
+                    root.realmName = d.name;
+                    root.selectedWorld = d.name;
+                }
+                if (d.tagline) root.realmTagline = d.tagline;
+                root.realmLight = !!d.light;
+                if (d.cardRadius !== undefined) root.realmCardRadius = d.cardRadius;
+                if (d.pillRadius !== undefined) root.realmPillRadius = d.pillRadius;
+                if (d.borderWidth !== undefined) root.realmBorderWidth = d.borderWidth;
+                root.realmSpecularRim = !!d.specularRim;
+                if (d.wallpaper) root.realmWallpaper = d.wallpaper;
+                if (d.palette) root.realmPalette = d.palette;
+            } catch (e) {}
+        }
+    }
+
     property alias themeMode: prefsAdapter.themeMode           // "moss" | "chalk"
     onThemeModeChanged: if (root._prefsLoaded) root.applyThemeSync()
 

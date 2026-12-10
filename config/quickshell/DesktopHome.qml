@@ -105,8 +105,15 @@ PanelWindow {
             Layout.preferredHeight: 144
             radius: Theme.cardRadius
             color: Theme.surfaceChalk
-            border.width: 1
+            border.width: Theme.borderWidth
             border.color: Theme.borderHairline
+
+            Rectangle {
+                visible: Theme.specularRim
+                anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
+                anchors.leftMargin: Theme.cardRadius; anchors.rightMargin: Theme.cardRadius
+                height: 1; color: Theme.specularColor
+            }
 
             ColumnLayout {
                 anchors.fill: parent
@@ -196,7 +203,7 @@ PanelWindow {
                     Item { Layout.fillWidth: true }
 
                     Rectangle {
-                        width: 24; height: 24; radius: 12
+                        width: 24; height: 24; radius: Math.min(12, Theme.capsuleRadius)
                         opacity: ShellState.mediaCanPrev ? 1.0 : 0.4
                         color: prevM.containsMouse && ShellState.mediaCanPrev ? "#181D3029" : "transparent"
                         SvgIcon { anchors.centerIn: parent; name: "prev"; size: 12; color: Theme.textOnChalk }
@@ -204,17 +211,17 @@ PanelWindow {
                     }
 
                     Rectangle {
-                        width: 28; height: 28; radius: 14
+                        width: 28; height: 28; radius: Math.min(14, Theme.capsuleRadius)
                         opacity: ShellState.mediaCanToggle ? 1.0 : 0.45
                         color: playM.containsMouse && ShellState.mediaCanToggle ? "#241D3029" : "#121D3029"
-                        border.width: 1
+                        border.width: Theme.borderWidth
                         border.color: "#441D3029"
                         SvgIcon { anchors.centerIn: parent; name: ShellState.mediaPlaying ? "pause" : "play"; size: 12; color: Theme.textOnChalk }
                         MouseArea { id: playM; anchors.fill: parent; hoverEnabled: true; enabled: ShellState.mediaCanToggle; cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor; onClicked: ShellState.mediaToggle() }
                     }
 
                     Rectangle {
-                        width: 24; height: 24; radius: 12
+                        width: 24; height: 24; radius: Math.min(12, Theme.capsuleRadius)
                         opacity: ShellState.mediaCanNext ? 1.0 : 0.4
                         color: nextM.containsMouse && ShellState.mediaCanNext ? "#181D3029" : "transparent"
                         SvgIcon { anchors.centerIn: parent; name: "next"; size: 12; color: Theme.textOnChalk }
@@ -230,8 +237,15 @@ PanelWindow {
             Layout.preferredHeight: 144
             radius: Theme.cardRadius
             color: Theme.bgDockGlass
-            border.width: 1
+            border.width: Theme.borderWidth
             border.color: ShellState.focusRunning ? Theme.accent : Theme.borderHairline
+
+            Rectangle {
+                visible: Theme.specularRim
+                anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
+                anchors.leftMargin: Theme.cardRadius; anchors.rightMargin: Theme.cardRadius
+                height: 1; color: Theme.specularColor
+            }
 
             ColumnLayout {
                 anchors.fill: parent
@@ -321,7 +335,7 @@ PanelWindow {
                     Rectangle {
                         Layout.fillWidth: true
                         Layout.preferredHeight: 30
-                        radius: 15
+                        radius: Math.min(15, Theme.capsuleRadius)
                         color: ShellState.focusRunning
                             ? (focusCtaMouse.containsMouse ? Theme.bgTileHover : Theme.bgTileAlt)
                             : (focusCtaMouse.containsMouse ? Theme.accentSoft : Theme.accent)
@@ -352,7 +366,7 @@ PanelWindow {
                         visible: ShellState.focusRunning || ShellState.focusSecondsLeft < ShellState.focusDurationMins * 60
                         Layout.preferredWidth: 30
                         Layout.preferredHeight: 30
-                        radius: 15
+                        radius: Math.min(15, Theme.capsuleRadius)
                         color: resetMouse.containsMouse ? Theme.bgTileHover : Theme.bgTile
                         SvgIcon { anchors.centerIn: parent; name: "restart"; size: 13; color: Theme.textSecondary }
                         MouseArea { id: resetMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: ShellState.resetFocus() }
@@ -367,8 +381,15 @@ PanelWindow {
             Layout.preferredHeight: 144
             radius: Theme.cardRadius
             color: Theme.bgDockGlass
-            border.width: 1
+            border.width: Theme.borderWidth
             border.color: Theme.borderHairline
+
+            Rectangle {
+                visible: Theme.specularRim
+                anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
+                anchors.leftMargin: Theme.cardRadius; anchors.rightMargin: Theme.cardRadius
+                height: 1; color: Theme.specularColor
+            }
 
             ColumnLayout {
                 anchors.fill: parent

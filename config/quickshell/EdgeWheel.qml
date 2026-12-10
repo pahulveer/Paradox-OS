@@ -50,7 +50,8 @@ PanelWindow {
         root.tuning = false;
         Quickshell.execDetached(["/usr/bin/sh", "-c", "$HOME/.local/bin/rift " + target + " >/dev/null 2>&1 &"]);
     }
-    readonly property var worlds: ["Moss", "Chronograph", "Sumi", "Vitreous", "Monolith"]
+    readonly property var worlds: ["moss", "chronograph", "sumi", "vitreous", "monolith"]
+    readonly property string activeRealmId: Theme.realmId
 
     readonly property var sink: Pipewire.defaultAudioSink
     readonly property var sinkAudio: sink ? sink.audio : null
@@ -72,7 +73,7 @@ PanelWindow {
         if (id === "display") return Math.max(0.0, Math.min(1.0, ShellState.brightnessVal / 100.0));
         if (id === "rift") return (riftVaultIndex + 1) / riftVaults.length;
         if (id === "tools") return (toolSubIdx + 1) / 3.0;
-        const wi = worlds.indexOf(ShellState.selectedWorld);
+        const wi = worlds.indexOf(activeRealmId);
         return ((wi >= 0 ? wi : 0) + 1) / 5.0;
     }
 
@@ -86,12 +87,16 @@ PanelWindow {
             : "No backlight (VM)";
         if (id === "rift") return riftVaults[riftVaultIndex].label;
         if (id === "tools") return toolNames[toolSubIdx];
-        return ShellState.selectedWorld;
+        return Theme.realmName + (Theme.isLight ? " · Light" : " · Dark");
     }
 
     function activeHint() {
         const id = modes[activeIndex].id;
-        if (tuning) return id === "rift" ? "Scroll vault · Click to open" : "Scroll to adjust · Click to lock";
+        if (tuning) {
+            if (id === "rift") return "Scroll vault · Click to open";
+            if (id === "world") return "Scroll realm · Middle-click polarity";
+            return "Scroll to adjust · Click to lock";
+        }
         if (id === "audio") return "Click to tune · Right-click mixer";
         if (id === "media") return "Click to tune · Right-click play";
         if (id === "windows") return "Click to tune · Right-click restore";
@@ -125,13 +130,12 @@ PanelWindow {
             ShellState.setBrightness(ShellState.brightnessVal + step * 5);
         } else if (id === "rift") {
             riftVaultIndex = (riftVaultIndex + step + riftVaults.length) % riftVaults.length;
-        } else if (id === "rift") {
-            launchRift(riftVaults[riftVaultIndex].path);
         } else if (id === "tools") {
             toolSubIdx = (toolSubIdx + (step > 0 ? 1 : 2)) % 3;
         } else if (id === "world") {
-            const wi = worlds.indexOf(ShellState.selectedWorld);
-            ShellState.selectedWorld = worlds[((wi >= 0 ? wi : 0) + (step > 0 ? 1 : 4)) % 5];
+            const wi = worlds.indexOf(activeRealmId);
+            const nextId = worlds[((wi >= 0 ? wi : 0) + (step > 0 ? 1 : 4)) % 5];
+            ShellState.setRealm(nextId);
         }
     }
 
@@ -167,8 +171,7 @@ PanelWindow {
         } else if (id === "tools") {
             executeTool(1);
         } else if (id === "world") {
-            const wi = worlds.indexOf(ShellState.selectedWorld);
-            ShellState.selectedWorld = worlds[((wi >= 0 ? wi : 0) + 1) % 5];
+            ShellState.nextRealm();
         }
     }
 
@@ -177,6 +180,7 @@ PanelWindow {
         if (id === "audio" && sinkAudio) sinkAudio.muted = !sinkAudio.muted;
         else if (id === "media") Quickshell.execDetached(["playerctl", "play-pause"]);
         else if (id === "rift") launchRift("~");
+        else if (id === "world") ShellState.togglePolarity();
     }
 
     anchors { top: true; bottom: true; left: true; right: true }
@@ -278,7 +282,7 @@ PanelWindow {
                 Behavior on x { NumberAnimation { duration: root.durMid; easing.type: Easing.OutBack } }
             }
 
-            // ======== Geometric engine: concentric polar primitives ========
+            // ======== Geometric engine: 5-Realm morphing polar architecture ========
             Item {
                 id: geo
                 x: root.cx
@@ -288,9 +292,15 @@ PanelWindow {
                 scale: root.open ? 1.0 : 0.82
                 Behavior on scale { NumberAnimation { duration: root.durSlow; easing.type: Easing.OutBack } }
 
-                // --- Ambient halo: three faint concentric orbits hugging the dial ---
+                readonly property bool isMoss: Theme.realmId === "moss"
+                readonly property bool isChrono: Theme.realmId === "chronograph"
+                readonly property bool isSumi: Theme.realmId === "sumi"
+                readonly property bool isVitreous: Theme.realmId === "vitreous"
+                readonly property bool isMonolith: Theme.realmId === "monolith"
+
+                // --- Ambient halo: Moss & Vitreous only ---
                 Repeater {
-                    model: 3
+                    model: (geo.isMoss || geo.isVitreous) ? 3 : 0
                     delegate: Rectangle {
                         required property int index
                         readonly property real rr: root.rOuter + 14 + index * 15
@@ -299,21 +309,22 @@ PanelWindow {
                         radius: rr
                         color: "transparent"
                         border.width: 1
-                        border.color: Theme.borderHairline
-                        opacity: 0.20 - index * 0.055
+                        border.color: geo.isVitreous ? Theme.specularColor : Theme.borderHairline
+                        opacity: (geo.isVitreous ? 0.30 : 0.20) - index * 0.055
                     }
                 }
 
-                // --- Glass dial base ---
+                // --- Circular Dial Base (Moss, Chronograph, Vitreous) ---
                 Rectangle {
+                    visible: !geo.isSumi && !geo.isMonolith
                     x: -root.rOuter
                     y: -root.rOuter
                     width: root.rOuter * 2
                     height: root.rOuter * 2
                     radius: root.rOuter
                     color: Theme.bgDockGlass
-                    border.width: 1
-                    border.color: Theme.borderHairline
+                    border.width: geo.isVitreous ? 1 : Theme.borderWidth
+                    border.color: geo.isVitreous ? Theme.specularColor : Theme.borderHairline
                     MouseArea {
                         anchors.fill: parent
                         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
@@ -321,6 +332,111 @@ PanelWindow {
                             if (mouse.button === Qt.RightButton) root.triggerSecondary();
                             else if (mouse.button === Qt.MiddleButton) root.triggerMiddle();
                         }
+                    }
+                }
+
+                // --- Vitreous: Double-rimmed glass astrolabe specular ring ---
+                Rectangle {
+                    visible: geo.isVitreous
+                    x: -root.rOuter + 10
+                    y: -root.rOuter + 10
+                    width: (root.rOuter - 10) * 2
+                    height: (root.rOuter - 10) * 2
+                    radius: root.rOuter - 10
+                    color: "transparent"
+                    border.width: 1
+                    border.color: Theme.specularColor
+                    opacity: 0.7
+                }
+
+                // --- Sumi: Katana Sector Fan (0px angular polygonal wedges + vermilion active sector) ---
+                Shape {
+                    visible: geo.isSumi
+                    width: 1; height: 1
+                    preferredRendererType: Shape.CurveRenderer
+                    layer.enabled: false
+                    ShapePath {
+                        fillColor: Theme.bgDockGlass
+                        strokeColor: Theme.stroke
+                        strokeWidth: 2
+                        PathMove { x: 0; y: 0 }
+                        PathLine { x: root.localX(root.rOuter + 6, -84); y: root.localY(root.rOuter + 6, -84) }
+                        PathLine { x: root.localX(root.rOuter + 10, -56); y: root.localY(root.rOuter + 10, -56) }
+                        PathLine { x: root.localX(root.rOuter + 12, -28); y: root.localY(root.rOuter + 12, -28) }
+                        PathLine { x: root.localX(root.rOuter + 14, 0);   y: root.localY(root.rOuter + 14, 0) }
+                        PathLine { x: root.localX(root.rOuter + 12, 28);  y: root.localY(root.rOuter + 12, 28) }
+                        PathLine { x: root.localX(root.rOuter + 10, 56);  y: root.localY(root.rOuter + 10, 56) }
+                        PathLine { x: root.localX(root.rOuter + 6, 84);   y: root.localY(root.rOuter + 6, 84) }
+                        PathLine { x: 0; y: 0 }
+                    }
+                    // Active vermilion katana wedge at 0 deg
+                    ShapePath {
+                        fillColor: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, root.tuning ? 0.34 : 0.18)
+                        strokeColor: Theme.accent
+                        strokeWidth: 2
+                        PathMove { x: root.localX(root.rInner - 10, -11); y: root.localY(root.rInner - 10, -11) }
+                        PathLine { x: root.localX(root.rOuter + 14, -11); y: root.localY(root.rOuter + 14, -11) }
+                        PathLine { x: root.localX(root.rOuter + 14, 11);  y: root.localY(root.rOuter + 14, 11) }
+                        PathLine { x: root.localX(root.rInner - 10, 11);  y: root.localY(root.rInner - 10, 11) }
+                        PathLine { x: root.localX(root.rInner - 10, -11); y: root.localY(root.rInner - 10, -11) }
+                    }
+                }
+
+                // --- Monolith: Stepped Rectilinear Concrete Turret ---
+                Rectangle {
+                    visible: geo.isMonolith
+                    x: -root.rOuter
+                    y: -root.rOuter
+                    width: root.rOuter
+                    height: root.rOuter * 2
+                    radius: 2
+                    color: Theme.bgDockGlass
+                    border.width: 2
+                    border.color: Theme.stroke
+                    Rectangle {
+                        anchors.left: parent.left
+                        anchors.top: parent.top
+                        anchors.bottom: parent.bottom
+                        width: 4
+                        color: Theme.accent
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+                        onClicked: (mouse) => {
+                            if (mouse.button === Qt.RightButton) root.triggerSecondary();
+                            else if (mouse.button === Qt.MiddleButton) root.triggerMiddle();
+                        }
+                    }
+                }
+
+                // --- Chronograph: 36 Precision Horological Ticks + Vernier Crosshair Needle ---
+                Repeater {
+                    model: geo.isChrono ? 37 : 0
+                    delegate: Rectangle {
+                        required property int index
+                        readonly property real deg: -90 + index * 5
+                        readonly property bool isMajor: (index % 3 === 0)
+                        width: isMajor ? 2 : 1
+                        height: isMajor ? 10 : 5
+                        x: root.localX(root.rOuter - 12, deg) - width / 2
+                        y: root.localY(root.rOuter - 12, deg) - height / 2
+                        rotation: 90 + deg
+                        color: isMajor ? Theme.accent : Theme.muted
+                        opacity: isMajor ? 0.9 : 0.45
+                    }
+                }
+                Shape {
+                    visible: geo.isChrono
+                    width: 1; height: 1
+                    preferredRendererType: Shape.CurveRenderer
+                    layer.enabled: false
+                    ShapePath {
+                        fillColor: "transparent"
+                        strokeColor: Theme.accent
+                        strokeWidth: 1.5
+                        PathMove { x: root.localX(root.rInner, 0); y: root.localY(root.rInner, 0) }
+                        PathLine { x: root.localX(root.rOuter - 4, 0); y: root.localY(root.rOuter - 4, 0) }
                     }
                 }
 
@@ -434,6 +550,8 @@ PanelWindow {
                 // --- Dodecagon lattice at the node belt ---
                 Shape {
                     width: 1; height: 1
+                    preferredRendererType: Shape.CurveRenderer
+                    layer.enabled: false
                     ShapePath {
                         fillColor: "transparent"
                         strokeColor: Theme.borderSubtle
@@ -489,6 +607,8 @@ PanelWindow {
                 }
                 Shape {
                     width: 1; height: 1
+                    preferredRendererType: Shape.CurveRenderer
+                    layer.enabled: false
                     ShapePath {
                         fillColor: "transparent"
                         strokeColor: Theme.borderSubtle
@@ -595,7 +715,7 @@ PanelWindow {
                     }
                 }
 
-                // --- Six mode nodes with geometric frames ---
+                // --- Seven mode nodes adapting to active Realm geometry ---
                 Repeater {
                     model: root.modes
                     delegate: Item {
@@ -612,28 +732,30 @@ PanelWindow {
                         x: root.localX(root.rNodes, nodeDeg)
                         y: root.localY(root.rNodes, nodeDeg)
 
-                        // Soft halo ring around the node disc
+                        readonly property real nodeShapeRadius: geo.isSumi ? 0 : (geo.isMonolith ? 2 : (geo.isChrono ? 4 : -1))
+
+                        // Outer halo / Hanko seal frame around the active node
                         Rectangle {
                             anchors.centerIn: parent
                             width: node.isSel ? 44 : 32
                             height: width
-                            radius: width / 2
+                            radius: node.nodeShapeRadius >= 0 ? node.nodeShapeRadius : width / 2
                             color: "transparent"
-                            border.width: 1
+                            border.width: (geo.isSumi || geo.isMonolith) ? 2 : 1
                             border.color: node.isSel ? Theme.accent : Theme.borderHairline
-                            opacity: node.isSel ? 0.85 : 0.4
+                            opacity: node.isSel ? 0.90 : 0.40
                             Behavior on width { NumberAnimation { duration: root.durMid; easing.type: Easing.OutBack } }
                             Behavior on opacity { NumberAnimation { duration: root.durFast; easing.type: Easing.OutCubic } }
                         }
 
-                        // Core disc
+                        // Core node disc / stamp
                         Rectangle {
                             anchors.centerIn: parent
                             width: node.isSel ? 34 : 26
                             height: width
-                            radius: width / 2
-                            color: node.isSel ? (root.tuning ? Theme.accent : Theme.surfaceChalkBright) : Theme.bgTile
-                            border.width: 1
+                            radius: node.nodeShapeRadius >= 0 ? node.nodeShapeRadius : width / 2
+                            color: node.isSel ? (root.tuning ? Theme.accent : (geo.isSumi ? Theme.accent : Theme.surfaceChalkBright)) : Theme.bgTile
+                            border.width: Theme.borderWidth
                             border.color: node.isSel ? Theme.accent : Theme.borderHairline
                             Behavior on width { NumberAnimation { duration: root.durMid; easing.type: Easing.OutBack } }
                             scale: node.isSel && root.tuning ? 1.12 : 1.0
@@ -642,7 +764,7 @@ PanelWindow {
                                 anchors.centerIn: parent
                                 text: node.modelData.num
                                 textFormat: Text.PlainText
-                                color: node.isSel ? Theme.textOnChalk : Theme.textMuted
+                                color: node.isSel ? (geo.isSumi ? Theme.accentFg : Theme.textOnChalk) : Theme.textMuted
                                 font.family: Theme.fontMono
                                 font.pixelSize: node.isSel ? 11 : 9
                                 font.weight: node.isSel ? Font.DemiBold : Font.Medium
@@ -698,10 +820,30 @@ PanelWindow {
                 y: root.cy - height / 2
                 radius: Theme.cardRadius
                 color: Theme.bgPanelGlass
-                border.width: 1
+                border.width: root.tuning ? Math.max(1.5, Theme.borderWidth) : Theme.borderWidth
                 border.color: root.tuning ? Theme.accent : Theme.borderHairline
 
-                // Corner brackets removed: flat glass card matches the rest of the shell
+                // Vitreous specular top-edge sheen
+                Rectangle {
+                    visible: Theme.specularRim
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    anchors.leftMargin: Theme.cardRadius
+                    anchors.rightMargin: Theme.cardRadius
+                    height: 1
+                    color: Theme.specularColor
+                }
+
+                // Monolith 4px concrete datum bar
+                Rectangle {
+                    visible: Theme.realmId === "monolith"
+                    anchors.left: parent.left
+                    anchors.top: parent.top
+                    anchors.bottom: parent.bottom
+                    width: 4
+                    color: Theme.accent
+                }
 
                 ColumnLayout {
                     anchors.fill: parent

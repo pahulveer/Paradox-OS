@@ -84,8 +84,15 @@ PanelWindow {
                 Layout.fillHeight: true
                 radius: Theme.panelRadius
                 color: Theme.bgPanelGlass
-                border.width: 1
+                border.width: Theme.borderWidth
                 border.color: Theme.borderHairline
+
+                Rectangle {
+                    visible: Theme.specularRim
+                    anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
+                    anchors.leftMargin: Theme.panelRadius; anchors.rightMargin: Theme.panelRadius
+                    height: 1; color: Theme.specularColor
+                }
 
                 ColumnLayout {
                     anchors.fill: parent
@@ -107,7 +114,7 @@ PanelWindow {
                         Rectangle {
                             height: 24
                             width: setTxt.implicitWidth + 14
-                            radius: 12
+                            radius: Math.min(12, Theme.capsuleRadius)
                             color: setMouse.containsMouse ? Theme.bgTileHover : Theme.bgTile
                             Text {
                                 id: setTxt
@@ -164,7 +171,7 @@ PanelWindow {
                             Layout.preferredHeight: 68
                             radius: Theme.tileRadius
                             color: netTile.tileActive ? Theme.accent : Theme.bgTile
-                            border.width: 1
+                            border.width: Theme.borderWidth
                             border.color: netTile.tileActive ? "transparent" : Theme.borderHairline
                             Behavior on color { ColorAnimation { duration: Theme.animFast } }
 
@@ -243,7 +250,7 @@ PanelWindow {
                             Layout.preferredHeight: 68
                             radius: Theme.tileRadius
                             color: ShellState.btOn ? Theme.accent : Theme.bgTile
-                            border.width: 1
+                            border.width: Theme.borderWidth
                             border.color: ShellState.btOn ? "transparent" : Theme.borderHairline
                             Behavior on color { ColorAnimation { duration: Theme.animFast } }
 
@@ -318,7 +325,7 @@ PanelWindow {
                             Layout.preferredHeight: 68
                             radius: Theme.tileRadius
                             color: ShellState.focusRunning ? Theme.accent : Theme.bgTile
-                            border.width: 1
+                            border.width: Theme.borderWidth
                             border.color: ShellState.focusRunning ? "transparent" : Theme.borderHairline
                             Behavior on color { ColorAnimation { duration: Theme.animFast } }
 
@@ -389,7 +396,7 @@ PanelWindow {
                             Layout.preferredHeight: 68
                             radius: Theme.tileRadius
                             color: ShellState.playMode ? Theme.bgTileAlt : Theme.bgTile
-                            border.width: 1
+                            border.width: Theme.borderWidth
                             border.color: ShellState.playMode ? Theme.accentCoral : Theme.borderHairline
 
                             ColumnLayout {
@@ -628,7 +635,7 @@ PanelWindow {
                         Layout.preferredHeight: 68
                         radius: Theme.tileRadius
                         color: Theme.surfaceChalk
-                        border.width: 1
+                        border.width: Theme.borderWidth
                         border.color: Theme.borderHairline
 
                         ColumnLayout {
@@ -681,7 +688,7 @@ PanelWindow {
                                 Rectangle {
                                     Layout.preferredWidth: 28
                                     Layout.preferredHeight: 28
-                                    radius: 14
+                                    radius: Math.min(14, Theme.capsuleRadius)
                                     opacity: ShellState.mediaCanToggle ? 1.0 : 0.45
                                     color: mPlayMouse.containsMouse && ShellState.mediaCanToggle ? Theme.accentSoft : Theme.accent
                                     SvgIcon {
@@ -742,7 +749,7 @@ PanelWindow {
                             width: nlTxt.implicitWidth + 18
                             radius: 8
                             color: ShellState.nightLight ? Theme.accentCoralSoft : (nlMouse.containsMouse ? Theme.bgTileHover : Theme.bgTile)
-                            border.width: 1
+                            border.width: Theme.borderWidth
                             border.color: ShellState.nightLight ? Theme.accentCoral : Theme.borderHairline
                             Text {
                                 id: nlTxt
@@ -789,8 +796,15 @@ PanelWindow {
                 Layout.preferredHeight: 122
                 radius: Theme.panelRadius
                 color: Theme.bgPanelGlass
-                border.width: 1
+                border.width: Theme.borderWidth
                 border.color: Theme.borderHairline
+
+                Rectangle {
+                    visible: Theme.specularRim
+                    anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
+                    anchors.leftMargin: Theme.panelRadius; anchors.rightMargin: Theme.panelRadius
+                    height: 1; color: Theme.specularColor
+                }
 
                 ColumnLayout {
                     anchors.fill: parent
@@ -841,7 +855,7 @@ PanelWindow {
                                 Layout.fillHeight: true
                                 radius: 9
                                 color: qaMouse.containsMouse ? Theme.bgTileHover : Theme.bgTile
-                                border.width: 1
+                                border.width: Theme.borderWidth
                                 border.color: qaMouse.containsMouse ? Theme.borderStrong : Theme.borderHairline
 
                                 Text {

@@ -675,6 +675,65 @@ ApplicationWindow {
                             visible: nexusEngine.activePage === "personalization"
                             Layout.fillWidth: true; spacing: 12
 
+                            Text { text: "PARADOX REALMS (WORLDS)"; font.family: "JetBrains Mono"; font.pixelSize: 9.5; font.letterSpacing: 1.5; color: muted }
+
+                            GridLayout {
+                                Layout.fillWidth: true; columns: 5; columnSpacing: 8; rowSpacing: 8
+                                Repeater {
+                                    model: [
+                                        { id: "moss",        name: "Moss",        sub: "Sanctuary",   bgCol: "#0D1210", cardCol: "#161E1B", actCol: "#EFA27A", rad: 10, bw: 1 },
+                                        { id: "chronograph", name: "Chronograph", sub: "Watchmaker",  bgCol: "#0E0E10", cardCol: "#19191D", actCol: "#D99B4E", rad: 3,  bw: 1 },
+                                        { id: "sumi",        name: "Sumi",        sub: "Manga Ink",   bgCol: "#09090B", cardCol: "#141418", actCol: "#E03E2D", rad: 0,  bw: 2 },
+                                        { id: "vitreous",    name: "Vitreous",    sub: "LiquidGlass", bgCol: "#0A1016", cardCol: "#14202C", actCol: "#6CE0D4", rad: 13, bw: 1 },
+                                        { id: "monolith",    name: "Monolith",    sub: "Brutalist",   bgCol: "#101012", cardCol: "#1C1C20", actCol: "#E85D3F", rad: 1,  bw: 2 }
+                                    ]
+                                    delegate: PxBox {
+                                        required property var modelData
+                                        readonly property bool isCurRealm: nexusEngine.activeRealm === modelData.id
+                                        Layout.fillWidth: true; Layout.preferredHeight: 112; radius: 10
+                                        color: surface
+                                        borderColor: isCurRealm ? accent : stroke
+                                        borderWidth: isCurRealm ? 1.5 : 1
+
+                                        ColumnLayout {
+                                            anchors.fill: parent; anchors.margins: 9; spacing: 6
+                                            Rectangle {
+                                                Layout.fillWidth: true; Layout.fillHeight: true
+                                                radius: modelData.rad
+                                                color: modelData.bgCol
+                                                border.width: modelData.bw
+                                                border.color: isCurRealm ? modelData.actCol : "#323A38"
+                                                Rectangle {
+                                                    width: 44; height: 22; radius: Math.max(0, modelData.rad - 2)
+                                                    anchors.centerIn: parent
+                                                    color: modelData.cardCol
+                                                    border.width: modelData.bw
+                                                    border.color: modelData.actCol
+                                                    Rectangle {
+                                                        width: 14; height: 4; radius: modelData.rad > 4 ? 2 : 0
+                                                        color: modelData.actCol
+                                                        anchors.centerIn: parent
+                                                    }
+                                                }
+                                            }
+                                            ColumnLayout {
+                                                Layout.fillWidth: true; spacing: 0
+                                                Text { text: modelData.name; font.family: "Manrope"; font.pixelSize: 11.5; font.bold: true; color: isCurRealm ? accent : fg }
+                                                Text { text: modelData.sub; font.family: "JetBrains Mono"; font.pixelSize: 9; color: muted }
+                                            }
+                                        }
+
+                                        MouseArea {
+                                            anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                                            onClicked: nexusEngine.setRealm(modelData.id)
+                                        }
+                                    }
+                                }
+                            }
+
+                            Text { text: "POLARITY"; font.family: "JetBrains Mono"; font.pixelSize: 9.5; font.letterSpacing: 1.5; color: muted }
+
+
                             RowLayout {
                                 Layout.fillWidth: true; spacing: 12
 

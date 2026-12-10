@@ -99,9 +99,9 @@ Item {
                     visible: ShellState.leftMinimizedOverflow > 0
                     height: 28
                     width: leftOverTxt.implicitWidth + 12
-                    radius: 14
+                    radius: Math.min(14, Theme.capsuleRadius)
                     color: Theme.bgDockGlass
-                    border.width: 1
+                    border.width: Theme.borderWidth
                     border.color: Theme.borderHairline
                     Text {
                         id: leftOverTxt
@@ -122,9 +122,9 @@ Item {
                         required property var modelData
                         width: 28
                         height: 28
-                        radius: 14
+                        radius: Math.min(14, Theme.capsuleRadius)
                         color: leftMinMouse.containsMouse ? Theme.bgTile : Theme.bgDockGlass
-                        border.width: 1
+                        border.width: Theme.borderWidth
                         border.color: leftMinMouse.containsMouse ? Theme.accent : Theme.borderHairline
                         opacity: 0.0
                         transform: Scale { id: leftTabScale; origin.x: 14; origin.y: 14; xScale: 0.85; yScale: 0.85 }
@@ -160,9 +160,9 @@ Item {
                 anchors.centerIn: parent
                 height: 30
                 width: clockRow.implicitWidth + 24
-                radius: 15
+                radius: Math.min(15, Theme.capsuleRadius)
                 color: ShellState.notificationsOpen ? Theme.bgTileAlt : (clockMouse.containsMouse ? Theme.bgTile : Theme.bgDockGlass)
-                border.width: 1
+                border.width: Theme.borderWidth
                 border.color: ShellState.notificationsOpen ? Theme.accent : Theme.borderHairline
                 Behavior on color { ColorAnimation { duration: Theme.animFast } }
 
@@ -214,9 +214,9 @@ Item {
                         required property var modelData
                         width: 28
                         height: 28
-                        radius: 14
+                        radius: Math.min(14, Theme.capsuleRadius)
                         color: rightMinMouse.containsMouse ? Theme.bgTile : Theme.bgDockGlass
-                        border.width: 1
+                        border.width: Theme.borderWidth
                         border.color: rightMinMouse.containsMouse ? Theme.accent : Theme.borderHairline
                         opacity: 0.0
                         transform: Scale { id: rightTabScale; origin.x: 14; origin.y: 14; xScale: 0.85; yScale: 0.85 }
@@ -249,9 +249,9 @@ Item {
                     visible: ShellState.rightMinimizedOverflow > 0
                     height: 28
                     width: rightOverTxt.implicitWidth + 12
-                    radius: 14
+                    radius: Math.min(14, Theme.capsuleRadius)
                     color: Theme.bgDockGlass
-                    border.width: 1
+                    border.width: Theme.borderWidth
                     border.color: Theme.borderHairline
                     Text {
                         id: rightOverTxt
@@ -275,9 +275,9 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 height: 30
                 width: recRow.implicitWidth + 18
-                radius: 15
+                radius: Math.min(15, Theme.capsuleRadius)
                 color: "#33D47A6A"
-                border.width: 1
+                border.width: Theme.borderWidth
                 border.color: "#D47A6A"
 
                 RowLayout {
@@ -333,9 +333,9 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 height: 30
                 width: sysRow.implicitWidth + 12
-                radius: 15
+                radius: Math.min(15, Theme.capsuleRadius)
                 color: Theme.bgDockGlass
-                border.width: 1
+                border.width: Theme.borderWidth
                 border.color: Theme.borderHairline
 
                 RowLayout {
@@ -347,7 +347,7 @@ Item {
                     Rectangle {
                         Layout.preferredHeight: 24
                         Layout.preferredWidth: hwRow.implicitWidth + 14
-                        radius: 12
+                        radius: Math.min(12, Theme.capsuleRadius)
                         color: ShellState.controlOpen ? Theme.bgTileAlt : (hwMouse.containsMouse ? Theme.bgTile : "transparent")
 
                         RowLayout {
@@ -401,7 +401,7 @@ Item {
                     Rectangle {
                         Layout.preferredWidth: 24
                         Layout.preferredHeight: 24
-                        radius: 12
+                        radius: Math.min(12, Theme.capsuleRadius)
                         color: ShellState.notificationsOpen ? Theme.bgTileAlt : (bellMouse.containsMouse ? Theme.bgTile : "transparent")
 
                         SvgIcon {
@@ -436,7 +436,7 @@ Item {
                     Rectangle {
                         Layout.preferredWidth: 24
                         Layout.preferredHeight: 24
-                        radius: 12
+                        radius: Math.min(12, Theme.capsuleRadius)
                         color: ShellState.wheelOpen ? Theme.bgTileAlt : (crownMouse.containsMouse ? Theme.bgTile : "transparent")
 
                         SvgIcon {
@@ -459,7 +459,7 @@ Item {
                     Rectangle {
                         Layout.preferredWidth: 24
                         Layout.preferredHeight: 24
-                        radius: 12
+                        radius: Math.min(12, Theme.capsuleRadius)
                         color: ShellState.sessionOpen ? Theme.bgTileAlt : (pwrMouse.containsMouse ? Theme.bgTile : "transparent")
 
                         SvgIcon {
@@ -525,7 +525,7 @@ Item {
             Rectangle {
                 width: 44
                 height: 44
-                radius: 22
+                radius: Math.min(22, Theme.capsuleRadius)
                 anchors.verticalCenter: parent.verticalCenter
                 x: circleMouse.containsMouse ? -17 : -22
                 Behavior on x {
@@ -535,7 +535,7 @@ Item {
                     }
                 }
                 color: Theme.bgDockGlass
-                border.width: 1
+                border.width: Theme.borderWidth
                 border.color: circleMouse.containsMouse ? Theme.accentCoral : Theme.borderHairline
 
                 Item {
@@ -586,9 +586,9 @@ Item {
             width: 48
             implicitHeight: dockCol.implicitHeight + 16
             height: implicitHeight
-            radius: 18
+            radius: Math.min(18, Theme.capsuleRadius)
             color: Theme.bgDockGlass
-            border.width: 1
+            border.width: Theme.borderWidth
             border.color: Theme.borderHairline
 
             ColumnLayout {
@@ -604,7 +604,7 @@ Item {
                     radius: 10
                     readonly property bool lit: (launcherBtnMouse.containsMouse && launcherBtnMouse.pressedButtons === Qt.NoButton) || ShellState.launcherOpen
                     color: lit ? Theme.bgTileAlt : Theme.bgTile
-                    border.width: 1
+                    border.width: Theme.borderWidth
                     border.color: lit ? Theme.accent : Theme.borderHairline
                     Behavior on color { ColorAnimation { duration: Theme.animFast } }
                     Behavior on border.color { ColorAnimation { duration: Theme.animFast } }
@@ -870,7 +870,7 @@ Item {
                     height: 24
                     radius: 8
                     color: collapseMouse.containsMouse ? Theme.bgTileHover : "transparent"
-                    border.width: 1
+                    border.width: Theme.borderWidth
                     border.color: collapseMouse.containsMouse ? Theme.accentCoral : Theme.borderHairline
 
                     Text {
@@ -928,7 +928,7 @@ Item {
             height: pinMenuCol.implicitHeight + 12
             radius: Theme.cardRadius
             color: Theme.bgPanelGlass
-            border.width: 1
+            border.width: Theme.borderWidth
             border.color: Theme.borderSubtle
 
             MouseArea { anchors.fill: parent }

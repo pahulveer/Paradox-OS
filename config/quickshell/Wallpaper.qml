@@ -22,9 +22,11 @@ PanelWindow {
 
     Image {
         anchors.fill: parent
-        source: Theme.isLight
-            ? Qt.resolvedUrl("assets/wallpaper_chalk.png")
-            : Qt.resolvedUrl("assets/wallpaper_moss.png")
+        source: ShellState.realmWallpaper
+            ? ("file://" + ShellState.realmWallpaper)
+            : (Theme.isLight
+                ? Qt.resolvedUrl("assets/wallpaper_chalk.png")
+                : Qt.resolvedUrl("assets/wallpaper_moss.png"))
         fillMode: Image.PreserveAspectCrop
         smooth: true
         mipmap: true

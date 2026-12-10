@@ -792,6 +792,10 @@ void NexusEngine::refreshPersonalization() {
     m_borderSize = getHyprOption("general:border_size", 1).toInt();
 
     m_activeWallpaper = readFileText(QDir::homePath() + "/.config/paradox/wallpaper");
+    {
+        const QJsonObject ro = QJsonDocument::fromJson(readFileText(QDir::homePath() + "/.config/paradox/realm.json").toUtf8()).object();
+        if (!ro.isEmpty()) m_activeRealm = ro.value("id").toString("moss");
+    }
 
     QVariantList walls;
     QSet<QString> seen;
@@ -819,6 +823,21 @@ void NexusEngine::refreshPersonalization() {
     }
     m_wallpapers = walls;
     emit personalizationChanged();
+}
+
+void NexusEngine::setRealm(const QString& realmId) {
+    const QString id = realmId.trimmed().toLower();
+    if (id.isEmpty()) return;
+    const QString bin = QDir::homePath() + "/.local/bin/paradox-realm";
+    int rc = 1;
+    runCmd(bin, { "set", id }, 4000, &rc);
+    if (rc == 0) {
+        m_activeRealm = id;
+        setStatus("Realm shifted to " + id.toUpper());
+        QTimer::singleShot(150, this, &NexusEngine::refreshPersonalization);
+    } else {
+        setStatus("Failed to switch Realm");
+    }
 }
 
 void NexusEngine::setThemeMode(bool light) {

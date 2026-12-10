@@ -410,7 +410,7 @@ PanelWindow {
         anchors.centerIn: parent
         radius: Theme.panelRadius
         color: Theme.bgPanelGlass
-        border.width: 1
+        border.width: Theme.borderWidth
         border.color: Theme.borderHairline
         opacity: ShellState.launcherOpen ? 1.0 : 0.0
         scale: ShellState.launcherOpen ? 1.0 : 0.96
@@ -490,7 +490,7 @@ PanelWindow {
                     Rectangle {
                         width: 34; height: 22; radius: 6
                         color: Theme.bgTile
-                        border.width: 1; border.color: Theme.borderHairline
+                        border.width: Theme.borderWidth; border.color: Theme.borderHairline
                         Text {
                             anchors.centerIn: parent
                             text: "ESC"
@@ -666,7 +666,7 @@ PanelWindow {
                                 Layout.preferredHeight: 18
                                 radius: 5
                                 color: rowCard.selected ? "#1F1D3029" : Theme.bgTileAlt
-                                border.width: 1
+                                border.width: Theme.borderWidth
                                 border.color: rowCard.selected ? "transparent" : Theme.borderHairline
                                 Text {
                                     id: clipBadgeTxt
@@ -766,7 +766,7 @@ PanelWindow {
                     Layout.fillHeight: true
                     radius: Theme.cardRadius
                     color: Theme.bgTile
-                    border.width: 1
+                    border.width: Theme.borderWidth
                     border.color: Theme.borderHairline
                     visible: root.selectedItem !== null
 
@@ -828,7 +828,7 @@ PanelWindow {
                             Layout.preferredHeight: 30
                             radius: 9
                             color: act1Mouse.containsMouse ? Theme.bgTileHover : Theme.bgTileAlt
-                            border.width: 1
+                            border.width: Theme.borderWidth
                             border.color: Theme.borderHairline
                             RowLayout {
                                 anchors.fill: parent
@@ -858,7 +858,7 @@ PanelWindow {
                             Layout.preferredHeight: 30
                             radius: 9
                             color: act2Mouse.containsMouse ? Theme.bgTileHover : Theme.bgTileAlt
-                            border.width: 1
+                            border.width: Theme.borderWidth
                             border.color: Theme.borderHairline
                             RowLayout {
                                 anchors.fill: parent
@@ -899,7 +899,7 @@ PanelWindow {
                             Layout.preferredHeight: 28
                             radius: 9
                             color: actLocMouse.containsMouse ? Theme.bgTileHover : Theme.bgTileAlt
-                            border.width: 1
+                            border.width: Theme.borderWidth
                             border.color: Theme.borderHairline
                             RowLayout {
                                 anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12
@@ -919,7 +919,7 @@ PanelWindow {
                             Layout.preferredHeight: 28
                             radius: 9
                             color: actPropsMouse.containsMouse ? Theme.bgTileHover : Theme.bgTileAlt
-                            border.width: 1
+                            border.width: Theme.borderWidth
                             border.color: Theme.borderHairline
                             RowLayout {
                                 anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12
@@ -939,7 +939,7 @@ PanelWindow {
                             Layout.preferredHeight: 28
                             radius: 9
                             color: actUninstMouse.containsMouse ? Theme.bgTileHover : Theme.bgTileAlt
-                            border.width: 1
+                            border.width: Theme.borderWidth
                             border.color: Theme.borderHairline
                             RowLayout {
                                 anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12
@@ -975,7 +975,7 @@ PanelWindow {
                             Rectangle {
                                 visible: root.appPropsData !== null
                                 height: 18; width: srcTxt.implicitWidth + 10; radius: 5
-                                color: Theme.bgTileAlt; border.width: 1; border.color: Theme.borderHairline
+                                color: Theme.bgTileAlt; border.width: Theme.borderWidth; border.color: Theme.borderHairline
                                 Text { id: srcTxt; anchors.centerIn: parent; text: root.appPropsData ? root.appPropsData.source : ""; color: Theme.accent; font.family: Theme.fontMono; font.pixelSize: 9 }
                             }
                         }
@@ -1016,7 +1016,7 @@ PanelWindow {
                             visible: root.appPropsData !== null
                             Layout.fillWidth: true; Layout.preferredHeight: 28; radius: 8
                             color: copyPathMouse.containsMouse ? Theme.bgTileHover : Theme.bgTileAlt
-                            border.width: 1; border.color: Theme.borderHairline
+                            border.width: Theme.borderWidth; border.color: Theme.borderHairline
                             Text { anchors.centerIn: parent; text: "Copy Path"; color: Theme.textBone; font.family: Theme.fontUI; font.pixelSize: 11 }
                             MouseArea {
                                 id: copyPathMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -1037,7 +1037,7 @@ PanelWindow {
                             Rectangle {
                                 Layout.fillWidth: true; Layout.preferredHeight: 28; radius: 8
                                 color: pOpenM.containsMouse ? Theme.bgTileHover : Theme.bgTileAlt
-                                border.width: 1; border.color: Theme.borderHairline
+                                border.width: Theme.borderWidth; border.color: Theme.borderHairline
                                 Text { anchors.centerIn: parent; text: "Folder"; color: Theme.textBone; font.family: Theme.fontUI; font.pixelSize: 11 }
                                 MouseArea { id: pOpenM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { ShellState.openAppLocation(root.appPropsData.id); ShellState.closeLauncher(); } }
                             }
@@ -1045,7 +1045,7 @@ PanelWindow {
                             Rectangle {
                                 Layout.fillWidth: true; Layout.preferredHeight: 28; radius: 8
                                 color: pPinM.containsMouse ? Theme.bgTileHover : Theme.bgTileAlt
-                                border.width: 1; border.color: Theme.borderHairline
+                                border.width: Theme.borderWidth; border.color: Theme.borderHairline
                                 Text { anchors.centerIn: parent; text: ShellState.isPinned(root.appPropsData ? root.appPropsData.id : "") ? "Unpin" : "Pin"; color: Theme.textBone; font.family: Theme.fontUI; font.pixelSize: 11 }
                                 MouseArea {
                                     id: pPinM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -1059,7 +1059,7 @@ PanelWindow {
                             Rectangle {
                                 Layout.fillWidth: true; Layout.preferredHeight: 28; radius: 8
                                 color: pUnM.containsMouse ? Theme.bgTileHover : Theme.bgTileAlt
-                                border.width: 1; border.color: Theme.borderHairline
+                                border.width: Theme.borderWidth; border.color: Theme.borderHairline
                                 Text { anchors.centerIn: parent; text: "Uninstall"; color: Theme.accentCoral; font.family: Theme.fontUI; font.pixelSize: 11 }
                                 MouseArea { id: pUnM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.rightPaneMode = "uninstall" }
                             }
@@ -1101,7 +1101,7 @@ PanelWindow {
                             Rectangle {
                                 Layout.fillWidth: true; Layout.preferredHeight: 32; radius: 10
                                 color: disM.containsMouse ? Theme.bgTileHover : Theme.bgTileAlt
-                                border.width: 1; border.color: Theme.borderHairline
+                                border.width: Theme.borderWidth; border.color: Theme.borderHairline
                                 Text { anchors.centerIn: parent; text: "Dismiss"; color: Theme.textBone; font.family: Theme.fontUI; font.pixelSize: 12 }
                                 MouseArea { id: disM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.rightPaneMode = "actions" }
                             }
@@ -1115,7 +1115,7 @@ PanelWindow {
                             Rectangle {
                                 Layout.fillWidth: true; Layout.preferredHeight: 32; radius: 10
                                 color: cancelUnM.containsMouse ? Theme.bgTileHover : Theme.bgTileAlt
-                                border.width: 1; border.color: Theme.borderHairline
+                                border.width: Theme.borderWidth; border.color: Theme.borderHairline
                                 Text { anchors.centerIn: parent; text: "Cancel"; color: Theme.textBone; font.family: Theme.fontUI; font.pixelSize: 12 }
                                 MouseArea { id: cancelUnM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.rightPaneMode = "actions" }
                             }
@@ -1157,7 +1157,7 @@ PanelWindow {
                             Layout.fillHeight: true
                             radius: 10
                             color: Theme.bgTileAlt
-                            border.width: 1
+                            border.width: Theme.borderWidth
                             border.color: Theme.borderHairline
                             clip: true
 
@@ -1198,7 +1198,7 @@ PanelWindow {
                             Layout.preferredHeight: 32
                             radius: 10
                             color: clipCopyMouse.containsMouse ? Theme.bgTileHover : Theme.bgTileAlt
-                            border.width: 1
+                            border.width: Theme.borderWidth
                             border.color: Theme.borderHairline
                             RowLayout {
                                 anchors.fill: parent
@@ -1229,7 +1229,7 @@ PanelWindow {
                             Layout.preferredHeight: 32
                             radius: 10
                             color: clipDelMouse.containsMouse ? Theme.bgTileHover : Theme.bgTileAlt
-                            border.width: 1
+                            border.width: Theme.borderWidth
                             border.color: Theme.borderHairline
                             RowLayout {
                                 anchors.fill: parent
@@ -1260,7 +1260,7 @@ PanelWindow {
                             Layout.preferredHeight: 32
                             radius: 10
                             color: clipWipeMouse.containsMouse ? Theme.bgTileHover : Theme.bgTileAlt
-                            border.width: 1
+                            border.width: Theme.borderWidth
                             border.color: root.confirmWipe ? Theme.accent : Theme.borderHairline
                             RowLayout {
                                 anchors.fill: parent
@@ -1353,7 +1353,7 @@ PanelWindow {
             height: ctxCol.implicitHeight + 12
             radius: Theme.cardRadius
             color: Theme.bgPanel
-            border.width: 1
+            border.width: Theme.borderWidth
             border.color: Theme.borderSubtle
 
             MouseArea { anchors.fill: parent }
