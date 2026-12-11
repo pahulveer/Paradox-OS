@@ -9,7 +9,7 @@ mkdir -p "$BIN_DIR" "$APP_DIR"
 echo "==> Building Paradox Wallpaper Generator & Rendering 10 Realm Wallpapers"
 cmake -S "$REPO/lib/paradox-ui/wallgen" -B "$REPO/lib/paradox-ui/wallgen/build" -DCMAKE_BUILD_TYPE=Release
 cmake --build "$REPO/lib/paradox-ui/wallgen/build" -j"$(nproc)"
-"$REPO/lib/paradox-ui/wallgen/build/paradox-wallgen"
+QT_QPA_PLATFORM=offscreen "$REPO/lib/paradox-ui/wallgen/build/paradox-wallgen"
 
 APPS=(rift pulse vault odin aether scribe prism folio echo)
 for app in "${APPS[@]}"; do
