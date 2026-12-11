@@ -162,7 +162,7 @@ PanelWindow {
         const id = modes[activeIndex].id;
         if (id === "audio") {
             ShellState.closeWheel();
-            Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/nexus", "--page=audio"]);
+            Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/odin", "--page=audio"]);
         } else if (id === "media") {
             Quickshell.execDetached(["playerctl", "play-pause"]);
         } else if (id === "windows") {

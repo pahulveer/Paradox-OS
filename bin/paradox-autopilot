@@ -10,7 +10,7 @@ MAX_RETRIES=4
 
 compile_all() {
     echo ">>> [BUILD] Compiling all 9 C++20/Qt6 apps..."
-    for app in rift pulse vault nexus aether scribe prism folio echo; do
+    for app in rift pulse vault odin aether scribe prism folio echo; do
         cmake -S "apps/$app" -B "apps/$app/build" -DCMAKE_BUILD_TYPE=Release >/dev/null
         if ! cmake --build "apps/$app/build" -j"$(nproc)" >"specs/build_${app}.log" 2>&1; then
             echo "BUILD_FAILED:$app"
@@ -27,7 +27,7 @@ Task: $TASK
 Rules:
 1. Read specs/REALM_SPEC.md first if it exists.
 2. Query the Stitch MCP server for any matching Realm screens/design DNA and save extracted tokens to specs/STITCH_DNA.md.
-3. Implement full structural + visual + behavioral changes across lib/paradox-ui/, all 9 apps (rift, pulse, vault, nexus, aether, scribe, prism, folio, echo), config/quickshell/, config/hypr/, bin/paradox-realm, and iso/ (if present).
+3. Implement full structural + visual + behavioral changes across lib/paradox-ui/, all 9 apps (rift, pulse, vault, odin, aether, scribe, prism, folio, echo), config/quickshell/, config/hypr/, bin/paradox-realm, and iso/ (if present).
 4. Never use Rectangle with both radius and border.width—always use PxBox from ParadoxUI 1.0.
 5. Do not leave placeholder TODOs or partial implementations."
 

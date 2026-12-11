@@ -28,8 +28,8 @@ Singleton {
     property bool calendarExpanded: false
 
     // --- Persisted Theme & Preference States (via FileView + JsonAdapter) ---
-    readonly property string realmBin: (Quickshell.env("HOME") || "/home/creberus") + "/.local/bin/paradox-realm"
-    readonly property string soundBin: (Quickshell.env("HOME") || "/home/creberus") + "/.local/bin/paradox-sound"
+    readonly property string realmBin: (Quickshell.env("HOME") || "/tmp") + "/.local/bin/paradox-realm"
+    readonly property string soundBin: (Quickshell.env("HOME") || "/tmp") + "/.local/bin/paradox-sound"
     property bool soundEnabled: true
 
     function playSound(event): void {
@@ -41,7 +41,7 @@ Singleton {
 
     FileView {
         id: soundStateFile
-        path: (Quickshell.env("HOME") || "/home/creberus") + "/.config/paradox/sound.json"
+        path: (Quickshell.env("HOME") || "/tmp") + "/.config/paradox/sound.json"
         watchChanges: true
         printErrors: false
         onFileChanged: reload()
@@ -92,7 +92,7 @@ Singleton {
 
     FileView {
         id: realmStateFile
-        path: (Quickshell.env("HOME") || "/home/creberus") + "/.config/paradox/realm.json"
+        path: (Quickshell.env("HOME") || "/tmp") + "/.config/paradox/realm.json"
         watchChanges: true
         printErrors: false
         onFileChanged: reload()
@@ -200,7 +200,7 @@ Singleton {
 
     FileView {
         id: shutterStateFile
-        path: (Quickshell.env("HOME") || "/home/creberus") + "/.config/paradox/shutter-state.json"
+        path: (Quickshell.env("HOME") || "/tmp") + "/.config/paradox/shutter-state.json"
         watchChanges: true
         printErrors: false
         onFileChanged: reload()
@@ -789,7 +789,7 @@ Singleton {
 
     FileView {
         id: prefsFile
-        path: (Quickshell.env("HOME") || "/home/creberus") + "/.config/paradox/state.json"
+        path: (Quickshell.env("HOME") || "/tmp") + "/.config/paradox/state.json"
         watchChanges: true
         printErrors: false
 

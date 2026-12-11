@@ -32,8 +32,12 @@ ln -sfn "$BIN_DIR/rift" "$BIN_DIR/paradox-files"
 echo "==> Registering Desktop Entries & Default MIME Associations"
 for desktop in "$REPO"/config/applications/*.desktop; do
     [ -f "$desktop" ] || continue
-    ln -sfn "$desktop" "$APP_DIR/$(basename "$desktop")"
+    sed -E "s|/home/[^/]+/\.local/bin|$BIN_DIR|g" "$desktop" > "$APP_DIR/$(basename "$desktop")"
 done
+if [ -f "$REPO/config/environment.d/paradox-render.conf" ]; then
+    mkdir -p "$HOME/.config/environment.d"
+    sed -E "s|/home/[^/]+/Paradox-OS|$REPO|g" "$REPO/config/environment.d/paradox-render.conf" > "$HOME/.config/environment.d/paradox-render.conf"
+fi
 update-desktop-database "$APP_DIR" 2>/dev/null || true
 
 xdg-mime default rift.desktop inode/directory 2>/dev/null || true

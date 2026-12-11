@@ -109,7 +109,7 @@ void OdinEngine::persistOverrides() {
         "        repeat_delay = %9,\n"
         "        touchpad = {\n"
         "            natural_scroll = %10,\n"
-        "            tap-to-click = %11,\n"
+        "            tap_to_click = %11,\n"
         "        },\n"
         "    },\n"
         "})\n"
@@ -888,7 +888,7 @@ void OdinEngine::refreshInput() {
     m_accelProfile = ap.isEmpty() ? "adaptive" : ap;
     m_naturalScroll = (getHyprOption("input:natural_scroll", 0).toInt() != 0);
     m_tpNaturalScroll = (getHyprOption("input:touchpad:natural_scroll", 1).toInt() != 0);
-    m_tapToClick = (getHyprOption("input:touchpad:tap-to-click", 1).toInt() != 0);
+    m_tapToClick = (getHyprOption("input:touchpad:tap_to_click", 1).toInt() != 0);
     m_repeatRate = getHyprOption("input:repeat_rate", 35).toInt();
     m_repeatDelay = getHyprOption("input:repeat_delay", 250).toInt();
     emit inputChanged();
@@ -925,7 +925,7 @@ void OdinEngine::setTouchpadNaturalScroll(bool enabled) {
 
 void OdinEngine::setTapToClick(bool enabled) {
     m_tapToClick = enabled;
-    runCmd("hyprctl", { "keyword", "input:touchpad:tap-to-click", enabled ? "true" : "false" });
+    runCmd("hyprctl", { "keyword", "input:touchpad:tap_to_click", enabled ? "true" : "false" });
     persistOverrides();
     emit inputChanged();
 }

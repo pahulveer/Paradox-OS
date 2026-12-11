@@ -158,7 +158,7 @@ else
 fi
 
 if [ -f "$HOME/.config/paradox/realm.json" ]; then
-    REALM_INFO="$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); pol="Light" if d.get("light") else "Dark"; print(f"{d.get('name')} ({pol})")' "$HOME/.config/paradox/realm.json" 2>/dev/null || echo "Invalid JSON")"
+    REALM_INFO="$(python3 -c "import json,sys; d=json.load(open(sys.argv[1])); pol='Light' if d.get('light') else 'Dark'; print(f\"{d.get('name')} ({pol})\")" "$HOME/.config/paradox/realm.json" 2>/dev/null || echo "Invalid JSON")"
     ok "Active Realm state: $REALM_INFO"
 elif [ "$FIX" = "1" ]; then
     "$BIN_DIR/paradox-realm" set moss dark >/dev/null

@@ -31,7 +31,7 @@ Item {
     PamContext {
         id: pam
         config: "paradox-lock"
-        user: Quickshell.env("USER") || "creberus"
+        user: Quickshell.env("USER") || "liveuser"
 
         onResponseRequiredChanged: {
             if (pam.responseRequired) {
@@ -212,7 +212,7 @@ Item {
                     Item { Layout.preferredHeight: 16 }
 
                     Text {
-                        text: "Welcome back, " + (Quickshell.env("USER") || "creberus")
+                        text: "Welcome back, " + (Quickshell.env("USER") || "liveuser")
                         color: Theme.textBone
                         font.family: Theme.fontUI
                         font.pixelSize: 14

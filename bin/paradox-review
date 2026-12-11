@@ -4,7 +4,7 @@ export PATH="$HOME/.opencode/bin:$HOME/.local/bin:$PATH"
 cd "$HOME/Paradox-OS"
 
 echo "=== 1. Compiling all 9 Paradox OS C++20/Qt6 apps ==="
-for app in rift pulse vault nexus aether scribe prism folio echo; do
+for app in rift pulse vault odin aether scribe prism folio echo; do
     cmake --build "apps/$app/build" -j"$(nproc)" >/dev/null
 done
 echo "All 9 binaries compiled cleanly."
