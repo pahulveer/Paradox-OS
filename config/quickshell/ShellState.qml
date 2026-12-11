@@ -29,6 +29,29 @@ Singleton {
 
     // --- Persisted Theme & Preference States (via FileView + JsonAdapter) ---
     readonly property string realmBin: (Quickshell.env("HOME") || "/home/creberus") + "/.local/bin/paradox-realm"
+    readonly property string soundBin: (Quickshell.env("HOME") || "/home/creberus") + "/.local/bin/paradox-sound"
+    property bool soundEnabled: true
+
+    function playSound(event): void {
+        if (root.soundEnabled) Quickshell.execDetached([soundBin, "play", event || "tick"]);
+    }
+    function toggleSound(): void {
+        Quickshell.execDetached([soundBin, "toggle"]);
+    }
+
+    FileView {
+        id: soundStateFile
+        path: (Quickshell.env("HOME") || "/home/creberus") + "/.config/paradox/sound.json"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: {
+            try {
+                const d = JSON.parse(text());
+                if (d.enabled !== undefined) root.soundEnabled = !!d.enabled;
+            } catch (e) {}
+        }
+    }
     property string realmId: "moss"
     property string realmName: "Moss"
     property string realmTagline: "Organic Sanctuary"
@@ -462,6 +485,9 @@ Singleton {
             if (!root.notificationsMuted && !root.notificationsOpen && !root.locked) {
                 root.activeToast = notification;
                 toastClearTimer.restart();
+            }
+            if (!root.notificationsMuted && !root.locked && notification.appName !== "Shutter") {
+                root.playSound("notify");
             }
         }
     }

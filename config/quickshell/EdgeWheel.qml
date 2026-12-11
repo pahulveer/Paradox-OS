@@ -116,6 +116,7 @@ PanelWindow {
             activeIndex = (activeIndex + step + modes.length) % modes.length;
             return;
         }
+        ShellState.playSound("tick");
         const id = modes[activeIndex].id;
         if (id === "audio") {
             Quickshell.execDetached(["wpctl", "set-volume", "-l", "1.0", "@DEFAULT_AUDIO_SINK@", step > 0 ? "5%+" : "5%-"]);
@@ -161,7 +162,7 @@ PanelWindow {
         const id = modes[activeIndex].id;
         if (id === "audio") {
             ShellState.closeWheel();
-            Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/odin", "--page=audio"]);
+            Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/nexus", "--page=audio"]);
         } else if (id === "media") {
             Quickshell.execDetached(["playerctl", "play-pause"]);
         } else if (id === "windows") {
@@ -201,8 +202,15 @@ PanelWindow {
         repeat: false
     }
 
+    onActiveIndexChanged: {
+        if (root.open) ShellState.playSound("tick");
+    }
+
     Component.onCompleted: {
-        if (root.open) keyTrap.forceActiveFocus();
+        if (root.open) {
+            keyTrap.forceActiveFocus();
+            ShellState.playSound("open");
+        }
     }
 
     Connections {
@@ -213,6 +221,7 @@ PanelWindow {
             if (ShellState.wheelOpen) {
                 closeTimer.stop();
                 keyTrap.forceActiveFocus();
+                ShellState.playSound("open");
             } else {
                 closeTimer.restart();
             }

@@ -36,6 +36,8 @@ Item {
             case "list":        return "M 4 7 H 20 M 4 12 H 20 M 4 17 H 20"
             case "grid":        return "M 4 4 H 10 V 10 H 4 Z M 14 4 H 20 V 10 H 14 Z M 4 14 H 10 V 20 H 4 Z M 14 14 H 20 V 20 H 14 Z"
             case "terminal":    return "M 5 7 L 10 12 L 5 17 M 12 17 H 19"
+            case "split":       return "M 3.5 5 H 20.5 V 19 H 3.5 Z M 12 5 V 19"
+            case "swap":        return "M 5 9 H 19 L 15.5 5.5 M 19 15 H 5 L 8.5 18.5"
             case "panel":       return "M 3.5 5 H 20.5 V 19 H 3.5 Z M 14.5 5 V 19"
             case "lock":        return "M 5.5 11 H 18.5 V 20 H 5.5 Z M 8 11 V 7.5 A 4 4 0 0 1 16 7.5 V 11"
             case "unlock":      return "M 5.5 11 H 18.5 V 20 H 5.5 Z M 8 11 V 7.5 A 4 4 0 0 1 15.5 6"

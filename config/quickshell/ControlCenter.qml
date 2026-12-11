@@ -769,6 +769,31 @@ PanelWindow {
                             }
                         }
 
+                        Rectangle {
+                            height: 26
+                            width: sndTxt.implicitWidth + 18
+                            radius: Theme.pillRadius
+                            color: ShellState.soundEnabled ? Theme.accentCoralSoft : (sndMouse.containsMouse ? Theme.bgTileHover : Theme.bgTile)
+                            border.width: Theme.borderWidth
+                            border.color: ShellState.soundEnabled ? Theme.accentCoral : Theme.borderHairline
+                            Text {
+                                id: sndTxt
+                                anchors.centerIn: parent
+                                text: "Soundscapes · " + (ShellState.soundEnabled ? "On" : "Off")
+                                color: ShellState.soundEnabled ? Theme.accentCoral : Theme.textSecondary
+                                font.family: Theme.fontUI
+                                font.pixelSize: 10
+                                renderType: Text.NativeRendering
+                            }
+                            MouseArea {
+                                id: sndMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: ShellState.toggleSound()
+                            }
+                        }
+
                         Item { Layout.fillWidth: true }
 
                         Text {

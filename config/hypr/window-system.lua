@@ -34,6 +34,8 @@ local function read_realm()
         gapsIn = 6,
         gapsOut = 12,
         barHeight = 30,
+        cursorTheme = "Adwaita",
+        cursorSize = 24,
         rail = "#111715",
         surface = "#161E1B",
         stroke = "#222E29",
@@ -56,6 +58,8 @@ local function read_realm()
     r.gapsIn      = tonumber(raw:match('"gapsIn"%s*:%s*(%d+)'))      or r.gapsIn
     r.gapsOut     = tonumber(raw:match('"gapsOut"%s*:%s*(%d+)'))     or r.gapsOut
     r.barHeight   = tonumber(raw:match('"barHeight"%s*:%s*(%d+)'))   or r.barHeight
+    r.cursorTheme = raw:match('"cursorTheme"%s*:%s*"([^"]+)"') or r.cursorTheme
+    r.cursorSize  = tonumber(raw:match('"cursorSize"%s*:%s*(%d+)'))  or r.cursorSize
 
     r.rail     = raw:match('"rail"%s*:%s*"(#[0-9a-fA-F]+)"')     or r.rail
     r.surface  = raw:match('"surface"%s*:%s*"(#[0-9a-fA-F]+)"')  or r.surface
@@ -69,6 +73,8 @@ local function read_realm()
 end
 
 local rm = read_realm()
+hl.env("XCURSOR_THEME", rm.cursorTheme)
+hl.env("XCURSOR_SIZE", tostring(rm.cursorSize))
 local bar_bg          = hex_to_rgb(rm.surface, "rgb(161e1b)")
 local bar_fg          = hex_to_rgb(rm.fg, "rgb(eceae4)")
 local border_active   = hex_to_rgb(rm.accent, "rgb(efa27a)")

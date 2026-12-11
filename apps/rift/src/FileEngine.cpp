@@ -721,6 +721,47 @@ void FileEngine::copyFile(const QString& path, bool cut) {
     setStatus(QString(cut ? "Cut: " : "Copied: ") + QFileInfo(path).fileName());
 }
 
+bool FileEngine::transferToDir(const QString& srcPath, const QString& destDir, bool moveItem) {
+    if (srcPath.isEmpty() || destDir.isEmpty()) return false;
+    fs::path src(srcPath.toStdString());
+    fs::path dstFolder(destDir.toStdString());
+    if (!fs::exists(src) || !fs::is_directory(dstFolder)) {
+        setStatus("Destination directory unavailable");
+        return false;
+    }
+    if (fs::is_directory(src)) {
+        const std::string s = fs::weakly_canonical(src).string();
+        const std::string d = fs::weakly_canonical(dstFolder).string();
+        if (d == s || d.rfind(s + "/", 0) == 0) {
+            setStatus("Cannot transfer folder into itself");
+            return false;
+        }
+    }
+    fs::path dest = dstFolder / src.filename();
+    int n = 1;
+    while (fs::exists(dest)) {
+        dest = dstFolder / (src.stem().string() + " (" + std::to_string(n++) + ")" + src.extension().string());
+    }
+    std::error_code ec;
+    if (moveItem) {
+        fs::rename(src, dest, ec);
+        if (ec) {
+            ec.clear();
+            fs::copy(src, dest, fs::copy_options::recursive, ec);
+            if (!ec) fs::remove_all(src, ec);
+        }
+    } else {
+        fs::copy(src, dest, fs::copy_options::recursive, ec);
+    }
+    if (!ec) {
+        loadDirectory();
+        setStatus(QString(moveItem ? "Moved: " : "Copied: ") + QFileInfo(srcPath).fileName());
+        return true;
+    }
+    setStatus(moveItem ? "Move failed" : "Copy failed");
+    return false;
+}
+
 void FileEngine::pasteHere() {
     if (m_clipPaths.isEmpty()) return;
     int count = 0;

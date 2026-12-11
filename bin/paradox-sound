@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+STATE_DIR="$HOME/.config/paradox"
+SOUND_JSON="$STATE_DIR/sound.json"
+REALM_JSON="$STATE_DIR/realm.json"
+SOUND_ROOT="$HOME/Paradox-OS/assets/sounds"
+mkdir -p "$STATE_DIR"
+
+python3 - "$SOUND_JSON" "$REALM_JSON" "$SOUND_ROOT" "$@" << 'PY'
+import json, os, shutil, subprocess, sys
+
+sound_json, realm_json, sound_root = sys.argv[1:4]
+args = sys.argv[4:]
+cmd = args[0].lower() if args else "status"
+
+cfg = {"enabled": True}
+if os.path.isfile(sound_json):
+    try:
+        loaded = json.load(open(sound_json))
+        if isinstance(loaded, dict):
+            cfg.update(loaded)
+    except Exception:
+        pass
+
+if cmd == "status":
+    print(json.dumps(cfg))
+    sys.exit(0)
+elif cmd in ("on", "off", "toggle"):
+    if cmd == "on": cfg["enabled"] = True
+    elif cmd == "off": cfg["enabled"] = False
+    else: cfg["enabled"] = not bool(cfg.get("enabled", True))
+    with open(sound_json, "w") as f:
+        json.dump(cfg, f, indent=2)
+    print(json.dumps(cfg))
+    sys.exit(0)
+elif cmd == "play":
+    if not cfg.get("enabled", True):
+        sys.exit(0)
+    event = args[1].lower() if len(args) > 1 else "tick"
+    if event not in ("tick", "open", "notify", "shift"):
+        event = "tick"
+    realm_id = "moss"
+    if os.path.isfile(realm_json):
+        try:
+            realm_id = json.load(open(realm_json)).get("id", "moss")
+        except Exception:
+            pass
+    wav = os.path.join(sound_root, realm_id, f"{event}.wav")
+    if not os.path.isfile(wav):
+        wav = os.path.join(sound_root, "moss", f"{event}.wav")
+    player = shutil.which("paplay") or shutil.which("pw-play")
+    if player and os.path.isfile(wav):
+        subprocess.Popen([player, wav], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+PY

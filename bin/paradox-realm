@@ -138,6 +138,28 @@ REALMS = {
     }
 }
 
+
+def resolve_cursor(rid, light):
+    sizes = {"moss": 24, "chronograph": 22, "sumi": 24, "vitreous": 26, "monolith": 28}
+    size = sizes.get(rid, 24)
+    installed = set()
+    for base in ("/usr/share/icons", os.path.expanduser("~/.local/share/icons"), os.path.expanduser("~/.icons")):
+        if os.path.isdir(base):
+            for entry in os.listdir(base):
+                if os.path.isdir(os.path.join(base, entry, "cursors")):
+                    installed.add(entry)
+    prefs = {
+        "moss":        ["Adwaita", "breeze_cursors", "default"],
+        "chronograph": ["breeze_cursors", "Breeze_Light", "Adwaita"],
+        "sumi":        ["Breeze_Snow", "breeze_cursors", "Adwaita"] if not light else ["breeze_cursors", "Adwaita"],
+        "vitreous":    ["Adwaita", "Breeze_Light", "breeze_cursors"],
+        "monolith":    ["breeze_cursors", "Adwaita", "default"],
+    }
+    for cand in prefs.get(rid, ["Adwaita"]):
+        if cand in installed:
+            return cand, size
+    return (sorted(installed)[0] if installed else "Adwaita"), size
+
 ORDER = ["moss", "chronograph", "sumi", "vitreous", "monolith"]
 
 def load_current():
@@ -180,6 +202,7 @@ elif cmd in ("next", "prev"):
     rid = ORDER[(idx + step) % len(ORDER)]
 
 spec = REALMS[rid]
+cur_theme, cur_size = resolve_cursor(rid, light)
 pal = spec["light" if light else "dark"]
 wall_path = os.path.join(wall_dir, f"{rid}-{'light' if light else 'dark'}.png")
 
@@ -197,6 +220,8 @@ payload = {
     "gapsOut": spec["gapsOut"],
     "barHeight": spec["barHeight"],
     "specularRim": spec["specularRim"],
+    "cursorTheme": cur_theme,
+    "cursorSize": cur_size,
     "wallpaper": wall_path,
     "palette": pal,
 }
@@ -240,6 +265,12 @@ if os.path.isdir(gate_dir) and os.access(gate_dir, os.W_OK):
     with open(gate_json, "w") as gf:
         json.dump(gate_payload, gf, indent=2)
     os.chmod(gate_json, 0o644)
+
+# Apply Realm XCursor theme & play Realm shift soundscape
+subprocess.run(["hyprctl", "setcursor", cur_theme, str(cur_size)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+sound_bin = os.path.expanduser("~/.local/bin/paradox-sound")
+if cmd in ("set", "next", "prev", "polarity") and os.path.isfile(sound_bin):
+    subprocess.Popen([sound_bin, "play", "shift"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 subprocess.run(["hyprctl", "reload"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 print(f"Realm active: {spec['name']} ({'Chalk-Light' if light else 'Dark'})")

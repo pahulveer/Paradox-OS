@@ -133,6 +133,7 @@ public:
 
     Q_INVOKABLE void copyFile(const QString& path, bool cut);
     Q_INVOKABLE void pasteHere();
+    Q_INVOKABLE bool transferToDir(const QString& srcPath, const QString& destDir, bool moveItem);
     Q_INVOKABLE bool createFolder(const QString& name);
     Q_INVOKABLE bool createFile(const QString& name);
     Q_INVOKABLE bool renamePath(const QString& oldPath, const QString& newName);
