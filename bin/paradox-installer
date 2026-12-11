@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [ ! -e /run/live-medium ] && [ ! -e /run/initramfs/live ] && [ "${USER:-}" != "liveuser" ]; then
+    notify-send -a "Paradox Installer" "Already Installed" "Paradox OS is already running from disk." 2>/dev/null || true
+    echo "Paradox OS is already installed (not running from Live ISO)." >&2
+    exit 0
+fi
+
+# Ensure Polkit authentication agent is active for liveinst privilege escalation
+if ! pgrep -af "polkit.*agent" >/dev/null 2>&1; then
+    for a in /usr/libexec/kf6/polkit-kde-authentication-agent-1 /usr/libexec/polkit-kde-authentication-agent-1 /usr/libexec/hyprpolkitagent; do
+        if [ -x "$a" ]; then
+            nohup "$a" >/dev/null 2>&1 &
+            sleep 0.4
+            break
+        fi
+    done
+fi
+
+# Allow local root Wayland/XWayland clients if GTK fallback is invoked
+if command -v xhost >/dev/null 2>&1; then
+    xhost +SI:localuser:root >/dev/null 2>&1 || true
+fi
+
+if command -v liveinst >/dev/null 2>&1; then
+    exec liveinst
+elif [ -x /usr/sbin/liveinst ]; then
+    exec /usr/sbin/liveinst
+else
+    notify-send -a "Paradox Installer" "Installer Missing" "anaconda-live is not installed in this image." 2>/dev/null || true
+    exit 1
+fi

@@ -22,7 +22,7 @@ err()  { printf "  \033[31m[FAIL]\033[0m %s\n" "$1"; FAIL=$((FAIL + 1)); }
 printf "\nParadox OS — System Diagnostics%s\n\n" "$([ "$FIX" = "1" ] && echo " (Auto-Repair Mode)" || echo "")"
 
 # 1. Core CLI & Orchestration Scripts
-SCRIPTS=(paradox-winctl paradox-ws paradox-appctl paradox-shutter paradox-realm paradox-theme-sync paradox-doctor paradox-sound)
+SCRIPTS=(paradox-winctl paradox-ws paradox-appctl paradox-shutter paradox-realm paradox-theme-sync paradox-doctor paradox-sound paradox-installer)
 for s in "${SCRIPTS[@]}"; do
     src="$REPO/bin/$s"
     dst="$BIN_DIR/$s"

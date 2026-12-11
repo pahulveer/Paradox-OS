@@ -37,6 +37,16 @@ shim-x64
 efibootmgr
 syslinux
 
+# Graphical Live Installer (Anaconda WebUI + GTK Fallback)
+@anaconda-tools
+anaconda-live
+anaconda-webui
+anaconda-install-env-deps
+anaconda-gui
+zenity
+firefox
+xorg-x11-server-Xwayland
+
 # Wayland Compositor, Shell & Greeter
 hyprland
 quickshell
@@ -118,15 +128,30 @@ chmod 755 "$SYSROOT/usr/local/bin/"*
 # Configure liveuser, Paradox Gate permissions, and first-boot Realm state
 %post --erroronfail
 # Ensure greetd can read Realm state and wallpapers at boot
-chown -R root:root /var/lib/paradox-gate /opt/paradox-os /usr/local/share/paradox-gate
-chmod 755 /var/lib/paradox-gate
-chmod 644 /var/lib/paradox-gate/*
+chown -R root:root /opt/paradox-os /usr/local/share/paradox-gate
+chown -R root:wheel /var/lib/paradox-gate
+chmod 2775 /var/lib/paradox-gate
+chmod 664 /var/lib/paradox-gate/*
 
 # Hook into Fedora's livesys boot script so liveuser gets password 'paradox' and writable /var/lib/paradox-gate
 cat << 'LIVESYS_EOF' >> /etc/rc.d/init.d/livesys
 if id liveuser >/dev/null 2>&1; then
     echo "liveuser:paradox" | chpasswd
-    chown -R liveuser:liveuser /var/lib/paradox-gate
+    usermod -aG wheel liveuser 2>/dev/null || true
+    chown -R liveuser:wheel /var/lib/paradox-gate
+    chmod 2775 /var/lib/paradox-gate
+    cat << 'DESK_EOF' > /usr/share/applications/install-paradox.desktop
+[Desktop Entry]
+Name=Install Paradox OS
+Comment=Install Paradox OS to Hard Drive (Anaconda Graphical Installer)
+Exec=/usr/local/bin/paradox-installer
+Icon=org.fedoraproject.AnacondaInstaller
+Terminal=false
+Type=Application
+Categories=System;
+StartupWMClass=anaconda
+DESK_EOF
+    update-desktop-database /usr/share/applications 2>/dev/null || true
 fi
 LIVESYS_EOF
 

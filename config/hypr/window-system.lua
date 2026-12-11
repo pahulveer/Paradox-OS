@@ -166,3 +166,13 @@ hl.window_rule({
     match = { class = "^$", title = "^$" },
     ["hyprbars:no_bar"] = true,
 })
+
+-- Graphical Anaconda Live Installer Window Framing
+hl.window_rule({
+    name = "paradox-anaconda-window",
+    match = { class = "^(anaconda|liveinst|.*[Aa]naconda.*)$" },
+    float = true,
+    center = true,
+    size = { 1080, 720 },
+    ["hyprbars:no_bar"] = false,
+})
