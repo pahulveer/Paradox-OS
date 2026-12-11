@@ -1,8 +1,0 @@
-[Desktop Entry]
-Name=Shutter
-Comment=Paradox OS Screenshot & Screen Recorder
-Exec=qs ipc call shutter toggle
-Icon=camera-photo
-Terminal=false
-Type=Application
-Categories=Utility;AudioVideo;

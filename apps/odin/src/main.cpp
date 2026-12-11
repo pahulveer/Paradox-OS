@@ -30,7 +30,7 @@ int main(int argc, char* argv[]) {
     Paradox::configureEngine(engine);
     engine.rootContext()->setContextProperty("odinEngine", &odinEngine);
 
-    const QString qmlDir = QDir::homePath() + "/Paradox-OS/apps/odin/qml";
+    const QString qmlDir = Paradox::resolveQml("apps/odin/qml");
     engine.addImportPath(qmlDir);
     engine.load(QUrl::fromLocalFile(qmlDir + "/Main.qml"));
     if (engine.rootObjects().isEmpty())

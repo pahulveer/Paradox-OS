@@ -24,7 +24,7 @@ int main(int argc, char* argv[]) {
     Paradox::configureEngine(engine);
     engine.rootContext()->setContextProperty("prismEngine", &prismEngine);
 
-    const QString qmlPath = QDir::homePath() + "/Paradox-OS/apps/prism/qml/Main.qml";
+    const QString qmlPath = Paradox::resolveQml("apps/prism/qml/Main.qml");
     engine.load(QUrl::fromLocalFile(qmlPath));
     if (engine.rootObjects().isEmpty())
         return -1;

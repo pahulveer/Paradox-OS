@@ -25,7 +25,7 @@ int main(int argc, char* argv[]) {
     engine.addImageProvider("folio", new PdfPageProvider(&folioEngine));
     engine.rootContext()->setContextProperty("folioEngine", &folioEngine);
 
-    const QString qmlPath = QDir::homePath() + "/Paradox-OS/apps/folio/qml/Main.qml";
+    const QString qmlPath = Paradox::resolveQml("apps/folio/qml/Main.qml");
     engine.load(QUrl::fromLocalFile(qmlPath));
     if (engine.rootObjects().isEmpty())
         return -1;

@@ -43,7 +43,7 @@ int main(int argc, char* argv[]) {
     engine.rootContext()->setContextProperty("rightEngine", &rightEngine);
     engine.rootContext()->setContextProperty("rightModel", rightEngine.model());
 
-    const QString qmlDir = QDir::homePath() + "/Paradox-OS/apps/rift/qml";
+    const QString qmlDir = Paradox::resolveQml("apps/rift/qml");
     engine.addImportPath(qmlDir);
     engine.load(QUrl::fromLocalFile(qmlDir + "/Main.qml"));
     if (engine.rootObjects().isEmpty())
