@@ -22,3 +22,6 @@ apps/paradox-gate/build/
 apps/odin/build/
 iso/out/
 iso/paradox-live-synced.ks
+*.iso
+iso/staging/
+apps/*/build/
